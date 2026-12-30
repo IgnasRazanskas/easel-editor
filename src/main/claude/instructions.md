@@ -14,6 +14,9 @@ In that case, suggest signing in with ChatGPT in the extension instead of runnin
 Each message starts with an `<easel-context>` block that Easel adds: the open scene, its objects with
 their ids, what is selected, and, when it changed, what is in the project. It is information, not a
 request. "This", "it" or "the selected one" usually means the selection.
+While you work, the user can press **Queue** or Enter to send follow-ups in order. They can delete
+queued messages and only stop a message once it starts. You cannot see the queue. The selection is
+from when they queued the message, so check the current scene before changing it.
 
 A message can come from the **task list** of the user (**Tasks** at the top of this panel). The block
 says so then, with what follows in this chat and what was made before. Do that one task, build on what

@@ -150,6 +150,10 @@ export class ClaudePanel {
   private readonly log = h('div', { class: 'claude-log' }, this.start, this.messages, this.status);
   private readonly asked = h('div', { class: 'claude-requests' });
   private readonly alert = h('p', { class: 'claude-alert missing', attrs: { role: 'alert' } });
+  private readonly queue = h('ol', {
+    class: 'claude-queue',
+    attrs: { 'aria-label': 'Queued messages', 'aria-live': 'polite' },
+  });
 
   private readonly contextLabel = h('span', {
     class: 'claude-context',
@@ -167,12 +171,13 @@ export class ClaudePanel {
     title: 'What the AI has to ask you for in this chat, and in new ones',
     attrs: { 'aria-label': 'Permissions' },
   });
-  private readonly sendButton = h('button', {
-    class: 'primary claude-send',
-    text: 'Send',
-    title: 'Send (Enter)',
-    attrs: { type: 'submit' },
-  });
+  private readonly sendLabel = h('span');
+  private readonly sendButton = h(
+    'button',
+    { class: 'primary claude-send', attrs: { type: 'submit' } },
+    icon('send'),
+    this.sendLabel,
+  );
   private readonly stopButton = button('Stop', () => void this.stop());
   private readonly composer = h(
     'form',
@@ -186,8 +191,7 @@ export class ClaudePanel {
       choice('sparkle', this.model),
       choice('gauge', this.effort),
       choice('shield', this.edits),
-      this.sendButton,
-      this.stopButton,
+      h('div', { class: 'claude-actions' }, this.stopButton, this.sendButton),
     ),
   );
 
@@ -197,7 +201,6 @@ export class ClaudePanel {
   ) {
     this.stopButton.title = 'Stop (Esc)';
     this.stopButton.prepend(icon('stop'));
-    this.sendButton.prepend(icon('send'));
     this.backButton.classList.add('claude-back');
     this.backButton.append(icon('back'), this.backName);
     this.listButton.prepend(icon('chat'));
@@ -231,6 +234,7 @@ export class ClaudePanel {
       this.log,
       this.asked,
       this.alert,
+      this.queue,
       this.composer,
     );
     bridge?.onUpdate((update) => this.receive(update));
@@ -420,7 +424,7 @@ export class ClaudePanel {
   private async send(): Promise<void> {
     const { bridge, chat, options } = this;
     const text = this.input.value.trim();
-    if (!bridge || text === '' || this.isSending || this.isWorking) return;
+    if (!bridge || text === '' || this.isSending) return;
     this.isSending = true;
     this.isAtEnd = true;
     this.input.value = '';
@@ -561,7 +565,7 @@ export class ClaudePanel {
     }
   }
 
-  private receive({ chat, items, requests, models, history }: ChatUpdate): void {
+  private receive({ chat, items, requests, queue, models, history }: ChatUpdate): void {
     // Text arrives many times a second. A list that is made anew each time cannot be clicked.
     const isListed = JSON.stringify(this.chats.get(chat.id)) === JSON.stringify(chat);
     const wasWorking = this.isAnyWorking;
@@ -583,6 +587,10 @@ export class ClaudePanel {
     }
     const { edits } = open.options;
     Object.assign(open, chat, { requests });
+    if (queue) {
+      open.queue = queue;
+      this.renderQueue();
+    }
     // The user can also allow everything where the chat asks for something.
     if (edits !== chat.options.edits) this.renderOptions();
     for (const item of items) {
@@ -617,6 +625,7 @@ export class ClaudePanel {
     this.requests.clear();
     this.asked.replaceChildren();
     this.messages.replaceChildren();
+    this.renderQueue();
     for (const item of chat?.items ?? []) this.showItem(item);
     this.isAtEnd = true;
     this.render();
@@ -733,6 +742,7 @@ export class ClaudePanel {
     this.start.hidden = chat !== null;
     this.renderRequests();
     this.asked.hidden = view !== 'chat' || this.requests.size === 0;
+    this.queue.hidden = view !== 'chat' || !chat?.queue.length;
     const text = chat && chat.state !== 'idle' ? `${this.name} ${STATE_TEXTS[chat.state]}` : '';
     // Only when it changes, so that it is not announced again.
     if (this.status.textContent !== text) {
@@ -763,13 +773,43 @@ export class ClaudePanel {
     }
   }
 
+  private renderQueue(): void {
+    const { chat } = this;
+    // Keep Esc and typing in the panel when the focused trash button disappears.
+    if (this.queue.contains(document.activeElement)) this.focus();
+    this.queue.replaceChildren();
+    if (!chat) return;
+    for (const { id, text } of chat.queue) {
+      const remove = button('', () => {
+        void this.attempt((bridge) => bridge.deleteQueued(chat.id, id));
+      });
+      remove.className = 'icon-button';
+      remove.title = 'Delete queued message';
+      remove.setAttribute('aria-label', `Delete queued message: ${text}`);
+      remove.append(icon('trash'));
+      this.queue.append(
+        h(
+          'li',
+          {},
+          h('span', { class: 'dim', text: 'Queued' }),
+          h('span', { class: 'claude-queued-text', text, title: text }),
+          remove,
+        ),
+      );
+    }
+  }
+
   private keepAtEnd(): void {
     if (this.isAtEnd) this.log.scrollTop = this.log.scrollHeight;
   }
 
   private updateComposer(): void {
     const { isWorking } = this;
-    this.sendButton.hidden = isWorking;
+    const label = isWorking ? 'Queue' : 'Send';
+    if (this.sendLabel.textContent !== label) {
+      this.sendLabel.textContent = label;
+      this.sendButton.title = `${label} (Enter)`;
+    }
     this.stopButton.hidden = !isWorking;
     this.sendButton.disabled = this.isSending || this.input.value.trim() === '';
   }

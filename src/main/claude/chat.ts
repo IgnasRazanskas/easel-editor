@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { findEaselTool, findTool, isEaselTool } from '../../shared/claude-tools';
 import {
   AGENT_NAMES,
@@ -57,7 +58,7 @@ export interface ChatHost {
   /** Claude is done with a message, or stopped. */
   finished(chat: ChatRunner, item: string, result: TurnResult): void;
   /** The chat changed, with the items that are new or changed. */
-  changed(chat: ChatRunner, items: ChatItem[]): void;
+  changed(chat: ChatRunner, items: ChatItem[], queue?: Chat['queue']): void;
   /** The program said which models there are. */
   foundModels(agent: AgentId, models: ClaudeModel[]): void;
   /** Claude may have changed files of the project. */
@@ -129,6 +130,7 @@ export class ChatRunner {
   /** The options that the program was started with, as text. */
   private startedWith = '';
   private turn: Turn | null = null;
+  private readonly queue: { id: string; message: ChatMessage }[] = [];
   /** What packages added to the instructions of the program. */
   private added = '';
   /** The tools of packages that the program was started with. */
@@ -172,7 +174,7 @@ export class ChatRunner {
 
   get state(): ChatState {
     if (this.requests.size > 0) return 'waiting';
-    return this.turn ? 'running' : 'idle';
+    return this.turn || this.queue.length > 0 ? 'running' : 'idle';
   }
 
   get summary(): ChatSummary {
@@ -191,7 +193,29 @@ export class ChatRunner {
   }
 
   get snapshot(): Chat {
-    return { ...this.summary, items: this.stored.items, requests: this.openRequests };
+    return {
+      ...this.summary,
+      items: this.stored.items,
+      requests: this.openRequests,
+      queue: this.queuedMessages,
+    };
+  }
+
+  private get queuedMessages(): Chat['queue'] {
+    return this.queue.map(({ id, message }) => ({ id, text: message.text }));
+  }
+
+  /** Keep the selection from when the user wrote it, even if another chat is open by then. */
+  enqueue(message: ChatMessage): void {
+    this.queue.push({ id: randomUUID(), message });
+    this.update(this.queuedMessages);
+  }
+
+  deleteQueued(id: string): void {
+    const index = this.queue.findIndex((entry) => entry.id === id);
+    if (index < 0) return; // It may already have started by the time the click arrives.
+    this.queue.splice(index, 1);
+    this.update(this.queuedMessages);
   }
 
   /** Changes the model and such, from the next message on. Only that all is allowed counts at once. */
@@ -214,7 +238,7 @@ export class ChatRunner {
     this.stored.updated = Date.now();
     this.transcript.addUser(message.text);
     this.turn = newTurn(message);
-    this.update();
+    this.update(this.queuedMessages);
     void this.run(this.turn);
   }
 
@@ -260,7 +284,8 @@ export class ChatRunner {
     process?.kill();
     this.transcript.stopTools();
     this.turn = null;
-    this.update();
+    this.queue.length = 0;
+    this.update([]);
   }
 
   private async run(turn: Turn): Promise<void> {
@@ -466,10 +491,18 @@ export class ChatRunner {
     if (turn?.isStopping) this.transcript.addNotice('info', 'Stopped.');
     else if (problem && !isShown) this.transcript.addNotice('error', problem);
     this.stored.updated = Date.now();
-    this.update();
+    // Let history and the task list see the finished turn before adding the next user item.
+    // With a queue, send both changes together so the chat never appears idle in between.
+    if (this.queue.length === 0) this.update();
     this.host.changedFiles();
     const item = this.lastMessage;
     if (item) this.host.finished(this, item, resultOf(turn, problem));
+    const next = this.queue.shift();
+    if (!next) return;
+    // An interrupted program can still reply to a denied request. Resume the conversation
+    // in a fresh process so that late output cannot finish the next message.
+    if (turn?.isStopping) this.rest();
+    this.send(next.message);
   }
 
   /** What Claude said last. Empty if that was before the last message. */
@@ -541,12 +574,12 @@ export class ChatRunner {
     this.updateTimer ??= setTimeout(() => this.update(), UPDATE_DELAY_MS);
   }
 
-  private update(): void {
+  private update(queue?: Chat['queue']): void {
     clearTimeout(this.updateTimer);
     this.updateTimer = undefined;
     const items = [...this.changedItems.values()];
     this.changedItems.clear();
-    this.host.changed(this, items);
+    this.host.changed(this, items, queue);
   }
 }
 

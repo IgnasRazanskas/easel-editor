@@ -355,10 +355,67 @@ it('runs the tools of Easel', async () => {
   ]);
 });
 
+it('runs queued messages in order and leaves deleted messages out of the chat and history', async () => {
+  const id = send('write');
+  const permission = await request(id);
+  send('put deleted', id);
+  send('put first', id);
+  send('put second', id);
+  const { queue, items, state } = service.open(id);
+  expect(state).toBe('waiting');
+  expect(shown(items)).not.toContain('put first');
+  expect(queue.map(({ text }) => text)).toEqual(['put deleted', 'put first', 'put second']);
+  service.deleteQueued(id, queue[0]!.id);
+  expect(updates.at(-1)?.queue).toEqual(queue.slice(1));
+  service.answer(id, permission.id, { allow: true });
+  const done = await finished(id);
+  expect(done.queue).toEqual([]);
+  expect(shown(done.items.filter(({ kind }) => kind === 'user'))).toEqual([
+    'write',
+    'put first',
+    'put second',
+  ]);
+  expect(readFileSync(join(root, 'door.txt'), 'utf8')).toBe('second');
+  const { entries } = await service.history();
+  expect(entries.map(({ message }) => message?.text)).toEqual(['put second', 'put first', 'write']);
+  expect(entries[0]!.before).toBe(entries[1]!.after);
+});
+
+it('stops only the current message and ignores a late delete after the next starts', async () => {
+  const id = send('hang');
+  await wait(() => expect(service.open(id).items).toHaveLength(2));
+  send('write', id);
+  send('write', id);
+  const [first, second] = service.open(id).queue;
+  service.stop(id);
+  const permission = await request(id);
+  service.deleteQueued(id, first!.id);
+  expect(service.open(id).queue).toEqual([second]);
+  expect(service.open(id).requests).toEqual([permission]);
+  service.deleteQueued(id, second!.id);
+  service.answer(id, permission.id, { allow: true });
+  expect(shown((await finished(id)).items).slice(0, 4)).toEqual([
+    'hang',
+    'Bash stopped',
+    'Stopped.',
+    'write',
+  ]);
+});
+
+it('keeps queued messages with their ChatGPT chat while another chat runs', async () => {
+  const id = send('command', null, CHATGPT);
+  const permission = await request(id);
+  send('hello', id, CHATGPT);
+  const other = await say('/cost');
+  expect(other.queue).toEqual([]);
+  expect(service.open(id).queue).toMatchObject([{ text: 'hello' }]);
+  service.answer(id, permission.id, { allow: true });
+  expect(shown((await finished(id)).items).slice(-2)).toEqual(['hello', 'Hi there!']);
+});
+
 it('stops, and can go on afterwards', async () => {
   const id = send('hang');
   await wait(() => expect(service.open(id).items).toHaveLength(2));
-  expect(() => send('hello', id)).toThrow('still working');
   service.stop(id);
   expect(shown((await finished(id)).items)).toEqual(['hang', 'Bash stopped', 'Stopped.']);
   expect(shown((await say('hello', id)).items).at(-1)).toBe('Hi there\u2028!');
@@ -367,10 +424,11 @@ it('stops, and can go on afterwards', async () => {
 it('stops while it waits for a permission', async () => {
   const id = send('write');
   await request(id);
+  send('/cost', id);
   service.stop(id);
   const { items, requests } = await finished(id);
   expect(requests).toEqual([]);
-  expect(shown(items)).toContain('Stopped.');
+  expect(shown(items).slice(-3)).toEqual(['Stopped.', '/cost', 'It was cheap']);
 });
 
 it('shows results of commands, and errors', async () => {

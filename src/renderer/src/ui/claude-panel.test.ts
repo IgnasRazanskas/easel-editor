@@ -36,6 +36,7 @@ const chat = (changes: Partial<Chat> = {}): Chat => ({
   state: 'idle',
   items: [{ id: 'u', kind: 'user', text: 'Make a door' }],
   requests: [],
+  queue: [],
   ...changes,
 });
 
@@ -65,6 +66,7 @@ const bridge = {
     return Promise.resolve(chat({ id: id ?? 'new', state: 'running', options, items }));
   }),
   configure: vi.fn(() => Promise.resolve()),
+  deleteQueued: vi.fn(() => Promise.resolve()),
   stop: vi.fn(() => Promise.resolve()),
   answer: vi.fn((_id: string, _request: string, _answer: PermissionAnswer) => Promise.resolve()),
   remove: vi.fn(() => Promise.resolve()),
@@ -149,7 +151,12 @@ async function choose(label: string, value: string): Promise<void> {
 /** Something happens in the chat that was just started. */
 function say(items: ChatItem[], changes: Partial<Chat> = {}): void {
   const { requests, ...about } = chat({ id: 'new', state: 'running', ...changes });
-  update({ chat: summaryOf(about), items, requests });
+  update({
+    chat: summaryOf(about),
+    items,
+    requests,
+    ...(changes.queue && { queue: changes.queue }),
+  });
 }
 const summaryOf = ({ id, title, updated, options, state }: ChatSummary): ChatSummary => ({
   id,
@@ -175,14 +182,67 @@ it('starts a chat and shows what Claude says as it arrives', async () => {
   expect(find('.claude-messages').children).toHaveLength(2);
   expect(find('.claude-text').innerHTML).toBe('<p>I will <strong>do</strong> it</p>');
 
-  await write('Also a window');
-  expect(bridge.send).toHaveBeenCalledOnce();
   await click('Stop');
   expect(bridge.stop).toHaveBeenCalledWith('new');
   say([], { state: 'idle' });
   expect(find('.claude-log [role=status]').textContent).toBe('');
   await write('Also a window');
   expect(bridge.send).toHaveBeenLastCalledWith('new', expect.anything(), expect.anything());
+});
+
+it('queues follow-ups with Enter or Queue and only offers deletion until they start', async () => {
+  await write('Make a door');
+  const input = find<HTMLTextAreaElement>('.claude-composer textarea');
+  expect(buttonOf('Queue').disabled).toBe(true);
+  await write('Also a window');
+  expect(bridge.send).toHaveBeenLastCalledWith(
+    'new',
+    { text: 'Also a window', editor: 'Open scene', project: 'Scenes' },
+    DEFAULT_CHAT_OPTIONS,
+  );
+  expect(input.value).toBe('');
+  expect(draft).toBe('');
+  input.value = 'Paint it';
+  input.dispatchEvent(new Event('input'));
+  await click('Queue');
+  expect(bridge.send).toHaveBeenCalledTimes(3);
+
+  const first = { id: 'a', text: 'Also a window' };
+  const second = { id: 'b', text: 'Paint it' };
+  say([], { queue: [first, second] });
+  const remove = find('.claude-queue button');
+  say([{ id: 'reply', kind: 'assistant', text: 'Working' }]);
+  expect(find('.claude-queue button')).toBe(remove);
+  expect(find('.claude-queue').textContent).toContain(first.text);
+  remove.focus();
+  remove.click();
+  expect(bridge.deleteQueued).toHaveBeenCalledWith('new', first.id);
+  expect(bridge.stop).not.toHaveBeenCalled();
+  say([], { queue: [second] });
+  expect(document.activeElement).toBe(input);
+  expect(find('.claude-queue').textContent).not.toContain(first.text);
+  say([{ kind: 'user', ...second }], { queue: [] });
+  expect(find('.claude-queue').children).toHaveLength(0);
+  expect(find('.claude-messages').textContent).toContain(second.text);
+  await click('Stop');
+  expect(bridge.stop).toHaveBeenCalledWith('new');
+  say([], { state: 'idle' });
+  expect(buttonOf('Send').disabled).toBe(true);
+});
+
+it('shows only the queue of the open chat, including while waiting for permission', async () => {
+  stored = chat({ state: 'waiting', requests: [request()], queue: [{ id: 'a', text: 'Next' }] });
+  state.chats = [summaryOf(stored)];
+  await openPanel();
+  await click('Make a door');
+  expect(find('.claude-queue').textContent).toContain('Next');
+  await write('One more');
+  expect(bridge.send).toHaveBeenCalledWith('one', expect.anything(), DEFAULT_CHAT_OPTIONS);
+  expect(bridge.answer).not.toHaveBeenCalled();
+  await click('New Chat');
+  expect(isVisible(find('.claude-queue'))).toBe(false);
+  await click('Make a door');
+  expect(isVisible(find('.claude-queue'))).toBe(true);
 });
 
 it('shows the tokens of an answer', async () => {

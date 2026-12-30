@@ -442,11 +442,13 @@ export interface ClaudeBridge {
   readModels(agent: AgentId): Promise<ClaudeModel[]>;
   open(id: string): Promise<Chat>;
   /**
-   * Sends a message, and resolves to the chat as it is then. What Claude says arrives with
+   * Sends a message or queues it while the chat is busy. What Claude says arrives with
    * {@link onUpdate}.
    * @param id Null starts a new chat.
    */
   send(id: string | null, message: ChatMessage, options: ChatOptions): Promise<Chat>;
+  /** Does nothing if the message has already started. */
+  deleteQueued(id: string, message: string): Promise<void>;
   /** Chooses the model and such, from the next message on. */
   configure(id: string, options: ChatOptions): Promise<void>;
   stop(id: string): Promise<void>;
@@ -736,6 +738,7 @@ export const IpcChannel = {
   ReadModels: 'easel:read-models',
   OpenChat: 'easel:open-chat',
   SendChatMessage: 'easel:send-chat-message',
+  DeleteQueuedMessage: 'easel:delete-queued-message',
   ConfigureChat: 'easel:configure-chat',
   StopChat: 'easel:stop-chat',
   AnswerClaude: 'easel:answer-claude',

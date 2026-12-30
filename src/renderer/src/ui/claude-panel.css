@@ -187,7 +187,8 @@
 .claude .claude-chat[aria-current='true'] {
   background: var(--bg-selected);
 }
-.claude-chat-title {
+.claude-chat-title,
+.claude-queued-text {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -812,6 +813,19 @@
 
 /* ---------- Writing a message ---------- */
 
+.claude-queue {
+  max-height: 20%;
+  padding: 4px 8px;
+  overflow: auto;
+  border-top: 1px solid var(--border);
+  background: var(--bg-header);
+}
+.claude-queue li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  user-select: text;
+}
 .claude-alert:not(:empty) {
   flex: none;
   padding: 6px 8px;
@@ -869,6 +883,8 @@
   max-width: 150px;
   color: var(--text);
 }
-.claude-options button {
+.claude-actions {
+  display: flex;
+  gap: 6px;
   margin-left: auto;
 }

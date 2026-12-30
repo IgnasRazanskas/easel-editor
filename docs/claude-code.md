@@ -57,11 +57,13 @@ of a tab opens the closed panel [on that bar](editor.md#arranging-the-panels). I
 │ [Allow] [Allow Similar]                        │
 │ [Allow All in This Chat] [Deny]                │
 ├────────────────────────────────────────────────┤
+│ Queued  Add a window next to the door       🗑 │
+├────────────────────────────────────────────────┤
 │ ◎ Main · Player                                │
 │ [What should Claude do?                      ] │
 │ ✺[Claude ▾] ✦[Default model ▾]                 │
 │ ◔[Default effort ▾] ⛨[Ask before edits ▾]      │
-│                                       [■ Stop] │
+│                             [■ Stop] [➤ Queue] │
 └────────────────────────────────────────────────┘
 ```
 
@@ -76,7 +78,17 @@ of a tab opens the closed panel [on that bar](editor.md#arranging-the-panels). I
   the game, and lists the latest chats.
 - `Enter` sends the message and `Shift+Enter` starts a new line. The line above the message shows the
   scene or prefab that is open and what is selected, which the AI is told with it.
-- A message that was not sent yet stays there after Easel is closed or reloaded, until it is sent or deleted.
+- While the AI works or waits for an answer, **Queue** replaces **Send**. Click **Queue** or press
+  `Enter` to add another message. Each chat runs its queued messages one at a time, in order, even
+  when you switch chats. Answer permission requests and questions on their cards.
+- Each **Queued** row above the message box has a trash can (**Delete queued message**). Once the
+  message starts, it moves into the chat and can only be stopped. **Stop** or `Esc` ends the current
+  message and lets the next one start. The queue also continues after an error.
+- Queued messages keep the scene, selection and project description from when you queued them.
+  The chat's model, effort and permissions apply when each message starts. Only then does it enter
+  the chat file and [History](#history). The queue is kept in memory until the project closes or
+  the chat is deleted.
+- A draft stays in the message box after Easel is closed or reloaded, until it is sent, queued or deleted.
   There is one for the panel, whichever chat is open. It is remembered for each user and project, as the text
   `chatDraft` in [`.easel/user.json`](projects.md#settings-in-easel), which is not in version control.
 - Replies appear while they are written, as formatted text. Web links open in the browser, and links
@@ -160,8 +172,8 @@ edits**, changes a file. The request shows the command or the change.
 
 - **Allow** allows it once.
 - **Allow Similar** also allows the like until the program of the chat ends: when the editor
-  closes, when another chat gets a message, or after a change of the model, effort, permissions or
-  [what packages add](#what-packages-add).
+  closes, when another chat gets a message while this one is idle, when **Stop** starts a queued
+  message, or after a change of the model, effort, permissions or [what packages add](#what-packages-add).
 - **Allow All in This Chat** allows this and everything after it in the chat: commands, web pages and
   changes of files, also outside of the project, which **History** cannot take back. It is saved with the
   chat, so it also counts after a restart of Easel. It is the same as **Allow everything** in the list of
@@ -495,7 +507,6 @@ contains `*`. Do not edit it; it can be deleted while the project is closed, whi
 - A chat cannot go on with the other AI, and neither sees the chats of the other. What one made in the
   project, the other finds there.
 - Messages are text only: no images or files can be attached. Name a file by its path instead.
-- A message cannot be sent while the AI works on the last one. Stop it, or wait.
 - The AI cannot see the Scene view or the game, press keys in it, or bake lightmaps.
 - The AI cannot import models, or move, rename and delete assets so that scenes keep using them. That
   is done in the [Project panel](editor.md#project-panel).

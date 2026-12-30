@@ -1086,6 +1086,9 @@ function registerClaudeIpc(): void {
       return requireSender(event).claude.send(chat, message, readChatOptions(options));
     },
   );
+  ipcMain.handle(IpcChannel.DeleteQueuedMessage, (event, id: unknown, message: unknown) =>
+    requireSender(event).claude.deleteQueued(requireId(id), requireId(message)),
+  );
   ipcMain.handle(IpcChannel.ConfigureChat, (event, id: unknown, options: unknown) =>
     requireSender(event).claude.configure(requireId(id), readChatOptions(options)),
   );

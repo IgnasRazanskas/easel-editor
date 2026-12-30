@@ -159,7 +159,16 @@ export class ClaudeService implements ChatHost, TaskHost {
   /** Sends a message in a chat, or in a new one if the id is null. */
   send(id: string | null, message: ChatMessage, options: ChatOptions): Chat {
     const chat = id === null ? new ChatRunner(newChat(options), this) : this.require(id);
+    // Only user messages queue. The task list waits for the chat and tracks its own turn.
+    if (chat.state !== 'idle' && chat.stored.options.agent === options.agent) {
+      chat.enqueue(message);
+      return chat.snapshot;
+    }
     return this.sendIn(chat, message, options);
+  }
+
+  deleteQueued(id: string, message: string): void {
+    this.require(id).deleteQueued(message);
   }
 
   private sendIn(chat: ChatRunner, message: ChatMessage, options: ChatOptions): Chat {
@@ -315,12 +324,13 @@ export class ClaudeService implements ChatHost, TaskHost {
     this.tasks.chatFinished(chat.id, result, chat.lastReply);
   }
 
-  changed(chat: ChatRunner, items: ChatItem[]): void {
+  changed(chat: ChatRunner, items: ChatItem[], queue?: Chat['queue']): void {
     if (this.isDisposed || !this.runners().has(chat.id)) return;
     this.options.send({
       chat: chat.summary,
       items,
       requests: chat.openRequests,
+      ...(queue ? { queue } : {}),
       ...(this.newModels.size > 0 ? { models: this.takeNewModels() } : {}),
     });
     this.unsaved.add(chat);

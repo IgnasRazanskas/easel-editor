@@ -173,6 +173,8 @@ export interface ChatSummary {
 export interface Chat extends ChatSummary {
   items: ChatItem[];
   requests: PermissionRequest[];
+  /** Messages waiting to start, in order. Only started messages belong to the transcript. */
+  queue: { id: string; text: string }[];
 }
 
 /** How many messages the history can go back. Zero keeps no versions. */
@@ -219,6 +221,8 @@ export interface ChatUpdate {
   items: ChatItem[];
   /** All that are open now. */
   requests: PermissionRequest[];
+  /** The full queue when it changes, including when the last message starts. */
+  queue?: Chat['queue'];
   models?: Partial<Record<AgentId, ClaudeModel[]>>;
   history?: ProjectHistory;
 }
