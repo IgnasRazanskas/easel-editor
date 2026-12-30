@@ -1,6 +1,6 @@
 import { reactive } from 'vue';
 
-export const game = reactive({
-  playing: false,
-  turns: 0,
-});
+/** What each game starts with. */
+export const newGame = () => ({ turns: 0 });
+
+export const game = reactive({ playing: false, ...newGame() });

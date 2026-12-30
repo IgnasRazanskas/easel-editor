@@ -5,8 +5,27 @@ Easel does not need anything else in it; any such app can be opened.
 
 ## A new project
 
-**New Project** (in the list of projects, or **File ▸ New Project…**) asks for a new or empty
-folder, names the project after it, and writes:
+**New Project** (in the list of projects, or **File ▸ New Project…**) opens a screen over the window:
+
+- **Template**: what the project starts with, chosen by its picture. **Basic** is chosen at first. See
+  [the templates](#templates).
+- **Name**: the name of the project, and of the folder that Easel makes for it. It cannot have any of
+  `< > : " / \ | ? *`, start or end with a dot, or be longer than 100 characters. It is `My Game` at first, or
+  `My Game 2` and so on if there is one already.
+- **Location**: the folder to make that folder in, typed or chosen with **Browse…**. It has to exist. At first
+  it is where the last new project was made, or else the folder that has the project opened last, or else
+  Documents. It is remembered for the user in `new-project.json`, next to
+  `projects.json` ([where that is](#code-editor)).
+- Below that is the path of the new folder, or why it cannot be made. A folder of that name can be there
+  already if it is empty.
+- **Packages**: the [packages](packages.md) on the list of this computer, each with a checkbox. The checked ones
+  are added like with the Package Manager, in their newest version. If one cannot be added, for example
+  without internet, Easel says why and opens the project without it. Not there if the list is empty.
+- At the bottom left are the versions of Easel and PlayCanvas that the project gets, which cannot be chosen,
+  and a link to download a newer Easel if there is one.
+
+**Create Project** makes the folder and opens the project. With the name `MyGame` and the template **Basic**, it
+has:
 
 ```
 MyGame/
@@ -64,7 +83,31 @@ They do not watch what is not part of the game, so do not load anything from the
 - folders outside of `public/` with a file `CACHEDIR.TAG`, or with `easel-build.json`, which builds of games have;
 - folders outside of `public/` whose names start with a dot, such as `.git/`, and those in `.easel/`.
 
-The starter scene:
+### Templates
+
+All templates have the same files in `src/easel/`, `src/main.js` and the configuration. They differ in the scene,
+the scripts and `src/ui/`. Nothing in the project says which one it was made from, and it can become any game.
+
+- **Basic** has everything in the list above.
+- **First person** has a player who walks, runs and jumps in a walled level of 40 by 40 metres, with steps, a
+  platform and crates that fall. **Start game** in its menu locks the mouse, `WASD` walks, `Shift` runs,
+  `Space` jumps, and `Esc` shows the menu again. It is for keyboard and mouse only, not for phones.
+- **Empty** has a scene with only a Camera and a Sun, no scripts, and only the loading screen in `src/ui/`.
+
+First person has `src/scripts/first-person.mjs` in place of `rotate.mjs`, and materials in `public/materials/`
+(`Ground`, `Wall` and `Crate`). Its object **Player** has a
+[Character Controller](physics.md#character-controller), a capsule Collider and the script, and the **Camera** is
+in it at the height of the eyes. The script needs a camera somewhere below its object, and only acts while
+`game.playing` of `src/ui/game.js` is true:
+
+| Attribute     | Default | Meaning                                                     |
+| ------------- | ------- | ----------------------------------------------------------- |
+| `speed`       | `5`     | Metres per second                                           |
+| `runSpeed`    | `8`     | Metres per second while `Shift` is held                     |
+| `jumpSpeed`   | `5`     | How fast a jump starts, in metres per second. 0 for no jump |
+| `sensitivity` | `0.1`   | Degrees to turn for each pixel that the mouse moves         |
+
+The starter scene of Basic:
 
 | Object | Transform                                    | Other components                       |
 | ------ | -------------------------------------------- | -------------------------------------- |

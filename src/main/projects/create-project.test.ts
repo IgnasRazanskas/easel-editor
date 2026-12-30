@@ -58,6 +58,31 @@ describe('createProject', () => {
     ]);
   });
 
+  it.each([
+    ['first-person', ['first-person']],
+    ['empty', []],
+  ] as const)('starts with the %s template', async (template, names) => {
+    const folder = join(root, 'Game');
+    await createProject(folder, template);
+    const { scripts, problems } = await new ProjectScanner(folder).scan();
+    expect(problems).toEqual([]);
+    expect(scripts.map((script) => script.name)).toEqual(names);
+
+    const scene = readFileSync(join(folder, STARTER_SCENE), 'utf8');
+    const used = [...scene.matchAll(/"([\w/]+\.material\.json)"/g)].map(([, path]) => path!);
+    for (const path of used) expect(existsSync(join(folder, 'public', path))).toBe(true);
+    // Nothing is left of the cube of the basic template.
+    for (const file of [
+      'src/ui/stores/game.js',
+      'src/ui/README.md',
+      'README.md',
+      'src/ui/App.vue',
+    ]) {
+      expect(readFileSync(join(folder, file), 'utf8')).not.toMatch(/turns|rotate|cube|\{\{/);
+    }
+    expect(existsSync(join(folder, 'src/ui/screens/Hud.vue'))).toBe(template === 'first-person');
+  });
+
   it('sets the project up for a code editor that completes the PlayCanvas API', async () => {
     const folder = join(root, 'Game');
     await createProject(folder);

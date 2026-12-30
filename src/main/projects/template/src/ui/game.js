@@ -1,6 +1,6 @@
 import { readonly, ref, shallowRef, triggerRef } from 'vue';
 import translations from './locales.js';
-import { game } from './stores/game.js';
+import { game, newGame } from './stores/game.js';
 import { loading as progress } from './stores/loading.js';
 
 // Scripts write the store. Screens read state and call the actions below.
@@ -11,7 +11,7 @@ export const state = readonly(game);
 export const loading = readonly(progress);
 
 export function startGame() {
-  game.turns = 0;
+  Object.assign(game, newGame());
   game.playing = true;
 }
 

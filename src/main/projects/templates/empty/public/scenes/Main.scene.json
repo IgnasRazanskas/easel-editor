@@ -1,0 +1,46 @@
+{
+  "format": "easel-scene",
+  "version": 1,
+  "name": "Main",
+  "settings": {
+    "ambientLight": [0.35, 0.38, 0.45]
+  },
+  "scripts": {},
+  "objects": [
+    {
+      "id": "3f1d8a60-5b7e-4c21-8e94-6a0b9d2c7e01",
+      "name": "Camera",
+      "parent": null,
+      "components": [
+        {
+          "type": "transform",
+          "position": [0, 3, 8],
+          "rotation": [-15, 0, 0],
+          "scale": [1, 1, 1]
+        },
+        {
+          "type": "camera",
+          "fov": 60,
+          "near": 0.1,
+          "far": 1000
+        }
+      ]
+    },
+    {
+      "id": "3f1d8a60-5b7e-4c21-8e94-6a0b9d2c7e02",
+      "name": "Sun",
+      "parent": null,
+      "components": [
+        {
+          "type": "transform",
+          "position": [0, 0, 0],
+          "rotation": [45, 30, 0],
+          "scale": [1, 1, 1]
+        },
+        {
+          "type": "light"
+        }
+      ]
+    }
+  ]
+}

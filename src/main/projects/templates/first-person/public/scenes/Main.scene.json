@@ -1,0 +1,395 @@
+{
+  "format": "easel-scene",
+  "version": 1,
+  "name": "Main",
+  "settings": {
+    "ambientLight": [0.35, 0.38, 0.45]
+  },
+  "scripts": {
+    "first-person": {
+      "attributes": {
+        "speed": {
+          "type": "number"
+        },
+        "runSpeed": {
+          "type": "number"
+        },
+        "jumpSpeed": {
+          "type": "number"
+        },
+        "sensitivity": {
+          "type": "number"
+        }
+      }
+    }
+  },
+  "objects": [
+    {
+      "id": "9c4e2b17-8d3a-4f65-a1c0-5e7f3b8d6a01",
+      "name": "Player",
+      "parent": null,
+      "components": [
+        {
+          "type": "transform",
+          "position": [0, 1.05, 12],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1]
+        },
+        {
+          "type": "character-controller"
+        },
+        {
+          "type": "collider",
+          "shape": "capsule",
+          "radius": 0.4,
+          "height": 1.8
+        },
+        {
+          "type": "script:first-person",
+          "enabled": true,
+          "attributes": {
+            "speed": 5,
+            "runSpeed": 8,
+            "jumpSpeed": 5,
+            "sensitivity": 0.1
+          }
+        }
+      ]
+    },
+    {
+      "id": "9c4e2b17-8d3a-4f65-a1c0-5e7f3b8d6a02",
+      "name": "Camera",
+      "parent": "9c4e2b17-8d3a-4f65-a1c0-5e7f3b8d6a01",
+      "components": [
+        {
+          "type": "transform",
+          "position": [0, 0.7, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1]
+        },
+        {
+          "type": "camera",
+          "fov": 70,
+          "near": 0.05,
+          "far": 1000,
+          "clearColor": [0.56, 0.74, 0.9, 1]
+        },
+        {
+          "type": "audio-listener"
+        }
+      ]
+    },
+    {
+      "id": "9c4e2b17-8d3a-4f65-a1c0-5e7f3b8d6a03",
+      "name": "Sun",
+      "parent": null,
+      "components": [
+        {
+          "type": "transform",
+          "position": [0, 10, 0],
+          "rotation": [50, 30, 0],
+          "scale": [1, 1, 1]
+        },
+        {
+          "type": "light",
+          "color": [1, 0.96, 0.88],
+          "intensity": 1.2,
+          "castShadows": true,
+          "shadowDistance": 60,
+          "shadowResolution": 2048
+        }
+      ]
+    },
+    {
+      "id": "9c4e2b17-8d3a-4f65-a1c0-5e7f3b8d6a04",
+      "name": "Ground",
+      "parent": null,
+      "components": [
+        {
+          "type": "transform",
+          "position": [0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [40, 1, 40]
+        },
+        {
+          "type": "mesh-renderer",
+          "mesh": "builtin:plane",
+          "materials": ["materials/Ground.material.json"]
+        },
+        {
+          "type": "collider",
+          "size": [1, 0.2, 1],
+          "offset": [0, -0.1, 0]
+        }
+      ]
+    },
+    {
+      "id": "9c4e2b17-8d3a-4f65-a1c0-5e7f3b8d6a05",
+      "name": "Wall North",
+      "parent": null,
+      "components": [
+        {
+          "type": "transform",
+          "position": [0, 1.5, -20],
+          "rotation": [0, 0, 0],
+          "scale": [40, 3, 0.5]
+        },
+        {
+          "type": "mesh-renderer",
+          "mesh": "builtin:cube",
+          "materials": ["materials/Wall.material.json"]
+        },
+        {
+          "type": "collider"
+        }
+      ]
+    },
+    {
+      "id": "9c4e2b17-8d3a-4f65-a1c0-5e7f3b8d6a06",
+      "name": "Wall South",
+      "parent": null,
+      "components": [
+        {
+          "type": "transform",
+          "position": [0, 1.5, 20],
+          "rotation": [0, 0, 0],
+          "scale": [40, 3, 0.5]
+        },
+        {
+          "type": "mesh-renderer",
+          "mesh": "builtin:cube",
+          "materials": ["materials/Wall.material.json"]
+        },
+        {
+          "type": "collider"
+        }
+      ]
+    },
+    {
+      "id": "9c4e2b17-8d3a-4f65-a1c0-5e7f3b8d6a07",
+      "name": "Wall West",
+      "parent": null,
+      "components": [
+        {
+          "type": "transform",
+          "position": [-20, 1.5, 0],
+          "rotation": [0, 0, 0],
+          "scale": [0.5, 3, 40]
+        },
+        {
+          "type": "mesh-renderer",
+          "mesh": "builtin:cube",
+          "materials": ["materials/Wall.material.json"]
+        },
+        {
+          "type": "collider"
+        }
+      ]
+    },
+    {
+      "id": "9c4e2b17-8d3a-4f65-a1c0-5e7f3b8d6a08",
+      "name": "Wall East",
+      "parent": null,
+      "components": [
+        {
+          "type": "transform",
+          "position": [20, 1.5, 0],
+          "rotation": [0, 0, 0],
+          "scale": [0.5, 3, 40]
+        },
+        {
+          "type": "mesh-renderer",
+          "mesh": "builtin:cube",
+          "materials": ["materials/Wall.material.json"]
+        },
+        {
+          "type": "collider"
+        }
+      ]
+    },
+    {
+      "id": "9c4e2b17-8d3a-4f65-a1c0-5e7f3b8d6a09",
+      "name": "Platform",
+      "parent": null,
+      "components": [
+        {
+          "type": "transform",
+          "position": [0, 0.5, -8],
+          "rotation": [0, 0, 0],
+          "scale": [8, 1, 6]
+        },
+        {
+          "type": "mesh-renderer",
+          "mesh": "builtin:cube",
+          "materials": ["materials/Wall.material.json"]
+        },
+        {
+          "type": "collider"
+        }
+      ]
+    },
+    {
+      "id": "9c4e2b17-8d3a-4f65-a1c0-5e7f3b8d6a10",
+      "name": "Step 1",
+      "parent": null,
+      "components": [
+        {
+          "type": "transform",
+          "position": [0, 0.125, -3.5],
+          "rotation": [0, 0, 0],
+          "scale": [3, 0.25, 1]
+        },
+        {
+          "type": "mesh-renderer",
+          "mesh": "builtin:cube",
+          "materials": ["materials/Wall.material.json"]
+        },
+        {
+          "type": "collider"
+        }
+      ]
+    },
+    {
+      "id": "9c4e2b17-8d3a-4f65-a1c0-5e7f3b8d6a11",
+      "name": "Step 2",
+      "parent": null,
+      "components": [
+        {
+          "type": "transform",
+          "position": [0, 0.25, -4],
+          "rotation": [0, 0, 0],
+          "scale": [3, 0.5, 1]
+        },
+        {
+          "type": "mesh-renderer",
+          "mesh": "builtin:cube",
+          "materials": ["materials/Wall.material.json"]
+        },
+        {
+          "type": "collider"
+        }
+      ]
+    },
+    {
+      "id": "9c4e2b17-8d3a-4f65-a1c0-5e7f3b8d6a12",
+      "name": "Step 3",
+      "parent": null,
+      "components": [
+        {
+          "type": "transform",
+          "position": [0, 0.375, -4.5],
+          "rotation": [0, 0, 0],
+          "scale": [3, 0.75, 1]
+        },
+        {
+          "type": "mesh-renderer",
+          "mesh": "builtin:cube",
+          "materials": ["materials/Wall.material.json"]
+        },
+        {
+          "type": "collider"
+        }
+      ]
+    },
+    {
+      "id": "9c4e2b17-8d3a-4f65-a1c0-5e7f3b8d6a13",
+      "name": "Crate 1",
+      "parent": null,
+      "components": [
+        {
+          "type": "transform",
+          "position": [-5, 0.5, 2],
+          "rotation": [0, 20, 0],
+          "scale": [1, 1, 1]
+        },
+        {
+          "type": "mesh-renderer",
+          "mesh": "builtin:cube",
+          "materials": ["materials/Crate.material.json"]
+        },
+        {
+          "type": "collider"
+        },
+        {
+          "type": "rigidbody",
+          "mass": 20
+        }
+      ]
+    },
+    {
+      "id": "9c4e2b17-8d3a-4f65-a1c0-5e7f3b8d6a14",
+      "name": "Crate 2",
+      "parent": null,
+      "components": [
+        {
+          "type": "transform",
+          "position": [-6.2, 0.5, 2.4],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1]
+        },
+        {
+          "type": "mesh-renderer",
+          "mesh": "builtin:cube",
+          "materials": ["materials/Crate.material.json"]
+        },
+        {
+          "type": "collider"
+        },
+        {
+          "type": "rigidbody",
+          "mass": 20
+        }
+      ]
+    },
+    {
+      "id": "9c4e2b17-8d3a-4f65-a1c0-5e7f3b8d6a15",
+      "name": "Crate 3",
+      "parent": null,
+      "components": [
+        {
+          "type": "transform",
+          "position": [-5.6, 1.5, 2.2],
+          "rotation": [0, 45, 0],
+          "scale": [1, 1, 1]
+        },
+        {
+          "type": "mesh-renderer",
+          "mesh": "builtin:cube",
+          "materials": ["materials/Crate.material.json"]
+        },
+        {
+          "type": "collider"
+        },
+        {
+          "type": "rigidbody",
+          "mass": 20
+        }
+      ]
+    },
+    {
+      "id": "9c4e2b17-8d3a-4f65-a1c0-5e7f3b8d6a16",
+      "name": "Crate 4",
+      "parent": null,
+      "components": [
+        {
+          "type": "transform",
+          "position": [6, 0.5, 0],
+          "rotation": [0, -15, 0],
+          "scale": [1, 1, 1]
+        },
+        {
+          "type": "mesh-renderer",
+          "mesh": "builtin:cube",
+          "materials": ["materials/Crate.material.json"]
+        },
+        {
+          "type": "collider"
+        },
+        {
+          "type": "rigidbody",
+          "mass": 20
+        }
+      ]
+    }
+  ]
+}

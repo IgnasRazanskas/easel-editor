@@ -3,6 +3,7 @@ import { basename, dirname, join } from 'node:path';
 import manifest from '../../../package.json';
 import prefabSupport from 'virtual:easel-prefab-bundle';
 import { GAME_SETTINGS_PATH, gameSettings } from '../../shared/game-settings';
+import type { ProjectTemplate } from '../../shared/new-project';
 import type { ProjectInfo } from '../../shared/project';
 import { ProjectError, readProjectInfo, toPackageName } from './project-info';
 import { SCRIPT_SNIPPETS_FILE, scriptSnippetsFile } from './script-snippets';
@@ -28,13 +29,41 @@ const templateFiles = import.meta.glob<string>('./template/**/*', {
   eager: true,
 });
 
+/** What the other templates have in place of those files, or besides them. */
+const variantFiles = import.meta.glob<string>('./templates/**/*', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+
+/** How each template differs from the files in `template/`, apart from its own ones. */
+const VARIANTS: Record<ProjectTemplate, { without: readonly string[]; readme: string }> = {
+  basic: { without: [], readme: '**Start game** makes the cube turn.' },
+  'first-person': {
+    without: ['src/scripts/rotate.mjs'],
+    readme: '**Start game** locks the mouse to look around, and `Esc` shows the menu again.',
+  },
+  empty: {
+    without: [
+      'src/scripts/rotate.mjs',
+      'src/ui/components/GameButton.vue',
+      'src/ui/screens/Hud.vue',
+      'src/ui/screens/MainMenu.vue',
+    ],
+    readme: 'It only has a loading screen.',
+  },
+};
+
 /** Creates a Vite + PlayCanvas project in a new or empty folder, named after the folder. */
-export async function createProject(folder: string): Promise<ProjectInfo> {
+export async function createProject(
+  folder: string,
+  template: ProjectTemplate = 'basic',
+): Promise<ProjectInfo> {
   const existing = await readdir(folder).catch(() => []);
   if (existing.length > 0) {
     throw new ProjectError(`${folder} already has files in it. Choose a new or empty folder.`);
   }
-  for (const [path, contents] of projectFiles(basename(folder))) {
+  for (const [path, contents] of projectFiles(basename(folder), template)) {
     const file = join(folder, path);
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, contents, 'utf8');
@@ -44,14 +73,20 @@ export async function createProject(folder: string): Promise<ProjectInfo> {
   return readProjectInfo(folder);
 }
 
-function projectFiles(name: string): Map<string, string> {
+function projectFiles(name: string, template: ProjectTemplate): Map<string, string> {
+  const { without, readme } = VARIANTS[template];
   const files = new Map<string, string>();
   for (const [path, contents] of Object.entries(templateFiles)) {
     const target = path.slice(TEMPLATE.length);
+    if (without.includes(target)) continue;
     const title = target.endsWith('.html') ? escapeHtml(name) : name;
-    const text = contents.replace('{{name}}', () => title);
+    const text = contents.replace('{{name}}', () => title).replace('{{start}}', readme);
     // Stored without the dot, so it does not affect the editor's own repository.
     files.set(target === 'gitignore' ? '.gitignore' : target, text);
+  }
+  const own = `./templates/${template}/`;
+  for (const [path, contents] of Object.entries(variantFiles)) {
+    if (path.startsWith(own)) files.set(path.slice(own.length), contents);
   }
   files.set(GAME_SETTINGS_PATH, toJson(gameSettings()));
   files.set('package.json', toJson(packageJson(name)));

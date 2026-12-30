@@ -11,10 +11,10 @@ Both Play and the browser call `showLoading(screen)` and `mountUi(app)` in `inde
 - Put reusable controls like buttons and health bars in `components/`.
 - Keep shared reactive data in `stores/`.
 - Copy `locales/en-US.json` to a new locale like `locales/fr-FR.json` and translate its
-  values, including `languageName`. Each file appears in the menu's language picker.
+  values, including `languageName`. `languages` of `game.js` lists all files, for a language picker.
 
 Use **`game.js`** for all communication. Scripts import `game` from `../ui/game.js`
-and update it, as `src/scripts/rotate.mjs` does with `game.turns`. Screens import read-only
+and update it, for example `game.playing = false`. Screens import read-only
 `state` and named actions like `startGame` from `../game.js`. Add actions there to change
 game state. Keep entities out of components and DOM access out of scripts.
 

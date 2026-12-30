@@ -4,7 +4,9 @@ For signs and menus attached to objects, see [PlayCanvas world UI](world-ui.md).
 menu can also be made of objects in the editor, as an [overlay](world-ui.md#overlay), instead of Vue or
 [beside it](world-ui.md#overlay-and-vue).
 
-**File ▸ New Project** includes a Vue 3 app above the game canvas. It first shows a
+**File ▸ New Project** includes a Vue 3 app above the game canvas. This page describes that of the template
+**Basic**; the [other templates](projects.md#templates) have the same files with other screens, and **Empty**
+has only the loading screen. It first shows a
 [loading screen](#loading-screen) while the game loads. Press **Play** to see
 the **Orbit** menu in the upper left. **Start game** makes the starter cube turn and shows
 a HUD with the number of turns to one decimal place. **Menu** stops the cube and returns
@@ -26,7 +28,7 @@ Vue app and state. No package install is needed for Play.
 | `screens/Loading.vue`                     | The [loading screen](#loading-screen)                                                                                      |
 | `screens/MainMenu.vue`, `screens/Hud.vue` | Top-level views. Add `screens/Inventory.vue` here and select it in `App.vue`                                               |
 | `components/GameButton.vue`               | A reusable control. Put other shared parts such as health bars here                                                        |
-| `stores/game.js`                          | Shared reactive data. Defaults to `{ playing: false, turns: 0 }`                                                           |
+| `stores/game.js`                          | Shared reactive data: `playing`, and what `newGame()` returns, `{ turns: 0 }`, which `startGame()` sets again              |
 | `stores/loading.js`                       | How far the game has loaded, filled in by `index.js`                                                                       |
 | `game.js`                                 | The one module that scripts and screens import to communicate                                                              |
 | `locales/*.json`, `locales.js`            | One file per language and the loader that registers them with PlayCanvas                                                   |
