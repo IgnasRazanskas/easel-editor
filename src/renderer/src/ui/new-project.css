@@ -58,8 +58,7 @@
   border-radius: 5px;
   background: #232a36;
 }
-.new-project-template span,
-.new-project-packages label span span {
+.new-project-template span {
   color: var(--text-dim);
   font-size: 12px;
 }
@@ -96,36 +95,6 @@ label.new-project-field input {
 }
 .new-project-place.problem {
   color: var(--missing);
-}
-
-.new-project-packages {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  max-height: 150px;
-  margin: 0;
-  padding: 4px 0;
-  overflow-y: auto;
-  border: 0;
-  border-top: 1px solid var(--border-input);
-}
-.new-project-packages legend {
-  padding: 0 8px 0 0;
-}
-.new-project-packages label {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 5px 0;
-  cursor: pointer;
-}
-.new-project-packages label > span {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.new-project-packages strong {
-  font-weight: 500;
 }
 
 .new-project-versions {

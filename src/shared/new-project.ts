@@ -16,14 +16,6 @@ export function isProjectTemplate(value: unknown): value is ProjectTemplate {
   return typeof value === 'string' && Object.hasOwn(PROJECT_TEMPLATES, value);
 }
 
-/** A package on the list of this computer that a new project can start with. */
-export interface NewProjectPackage {
-  /** The name that code imports it by. */
-  name: string;
-  title: string;
-  description?: string;
-}
-
 /** What the screen shows when it opens. */
 export interface NewProjectState {
   /** A name that is free in the folder. */
@@ -35,7 +27,6 @@ export interface NewProjectState {
   engine: string;
   /** A released Easel that is newer than this one, with the page to download it from. */
   newer: { version: string; downloads: string } | null;
-  packages: NewProjectPackage[];
 }
 
 export interface NewProjectRequest {
@@ -44,8 +35,6 @@ export interface NewProjectRequest {
   /** The folder to make that in. */
   folder: string;
   template: ProjectTemplate;
-  /** Names of packages to add. */
-  packages: string[];
 }
 
 /** Where a project with a name would be, and why it cannot be there, if so. */

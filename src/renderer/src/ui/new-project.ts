@@ -1,7 +1,6 @@
 import type { ProjectsBridge } from '../../../shared/ipc';
 import {
   PROJECT_TEMPLATES,
-  type NewProjectPackage,
   type NewProjectState,
   type ProjectTemplate,
 } from '../../../shared/new-project';
@@ -43,7 +42,6 @@ function show(projects: ProjectsBridge, state: NewProjectState): void {
   const place = h('p', { class: 'new-project-place', attrs: { role: 'status' } });
   const create = h('button', { text: 'Create Project', attrs: { type: 'submit' } });
   const templates = templateChoice();
-  const packages = state.packages.map(packageRow);
 
   // Only the answer to the last question counts.
   let question = 0;
@@ -81,13 +79,6 @@ function show(projects: ProjectsBridge, state: NewProjectState): void {
       h('div', { class: 'new-project-location' }, folder, browse),
     ),
     place,
-    packages.length > 0 &&
-      h(
-        'fieldset',
-        { class: 'new-project-packages' },
-        h('legend', { text: 'Packages' }),
-        ...packages.map(({ element }) => element),
-      ),
   );
   const progress = h(
     'div',
@@ -108,13 +99,11 @@ function show(projects: ProjectsBridge, state: NewProjectState): void {
     event.preventDefault();
     if (isBusy || create.disabled) return;
     setBusy(true);
-    const chosen = packages.filter(({ input }) => input.checked).map(({ input }) => input.value);
     void projects
       .create({
         name: name.value,
         folder: folder.value,
         template: templates.value(),
-        packages: chosen,
       })
       // The window is gone by now, unless it was cancelled or did not work, which Easel told.
       .finally(() => {
@@ -170,20 +159,6 @@ function templateChoice(): { element: HTMLElement; value: () => ProjectTemplate 
     element: h('div', { class: 'new-project-templates', attrs }, ...cards),
     value: () => inputs.find((input) => input.checked)!.value as ProjectTemplate,
   };
-}
-
-function packageRow({ name, title, description }: NewProjectPackage): {
-  element: HTMLElement;
-  input: HTMLInputElement;
-} {
-  const input = h('input', { attrs: { type: 'checkbox', value: name } });
-  const text = h(
-    'span',
-    {},
-    h('strong', { text: title }),
-    description && h('span', { text: description }),
-  );
-  return { element: h('label', {}, input, text), input };
 }
 
 /** Which Easel and PlayCanvas the project gets, and whether there is a newer one. */

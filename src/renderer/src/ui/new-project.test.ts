@@ -10,10 +10,6 @@ const state: NewProjectState = {
   easel: '0.1.1',
   engine: '2.24.4',
   newer: null,
-  packages: [
-    { name: 'map-prototyper', title: 'Map Prototyper', description: 'Builds maps' },
-    { name: 'navmesh', title: 'Nav Mesh' },
-  ],
 };
 
 let projects: ProjectsBridge;
@@ -65,13 +61,11 @@ it('creates a project with what was chosen', async () => {
   [...document.querySelectorAll('button')].find((b) => b.textContent === 'Browse…')!.click();
   await vi.waitFor(() => expect(place()).toBe('Makes the folder D:\\Games\\Rocket'));
   find('input[value="first-person"]').click();
-  find('input[value="navmesh"]').click();
   submit().click();
   expect(create).toHaveBeenCalledWith({
     name: 'Rocket',
     folder: 'D:\\Games',
     template: 'first-person',
-    packages: ['navmesh'],
   });
 });
 

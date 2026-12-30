@@ -93,7 +93,6 @@ import {
   freeName,
   isNewProjectRequest,
   NewProjectFolder,
-  packagesForNew,
 } from './projects/new-project';
 import type { Question } from './projects/package-question';
 import { moveOwnFolders, moveProject, moveTarget } from './projects/move-project';
@@ -435,7 +434,6 @@ function readNewProject(): NewProjectState {
     easel: runningVersion(),
     engine: ENGINE_VERSION,
     newer: newest ? { version: newest.version, downloads } : null,
-    packages: packagesForNew(),
   };
 }
 
@@ -445,43 +443,7 @@ async function createNewProject(request: NewProjectRequest): Promise<void> {
   if (!(await canLeaveScene())) return;
   const project = await createProject(path, request.template);
   newProjectFolder.save(dirname(path));
-  // Listed even if a package takes long and Easel is closed meanwhile.
-  registry.add(project);
-  await addPackages(project, request.packages);
   await openProject(project);
-}
-
-/** Adds packages to a new project. It can be used without those that do not work. */
-async function addPackages({ path: root }: ProjectInfo, names: readonly string[]): Promise<void> {
-  const parent = currentWindow();
-  if (names.length === 0 || !parent) return;
-  const notes: string[] = [];
-  for (const name of names) {
-    try {
-      const result = await changePackage(
-        { action: 'add', name },
-        {
-          root,
-          chooseFolder: () => Promise.resolve(null),
-          trash: (path) => shell.trashItem(path),
-          projects: () => registry.list().map(({ path }) => path),
-          ask: (question) => askAboutPackages(parent, question),
-          askAboutEditor: () => Promise.resolve(false), // the editor asks once it is open
-        },
-      );
-      if (result?.warning) notes.push(`${name}: ${result.warning}`);
-    } catch (error) {
-      notes.push(
-        `${name} was not added: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
-  }
-  if (notes.length === 0) return;
-  await dialog.showMessageBox(parent, {
-    type: 'warning',
-    message: 'The project was created, but not all went well with its packages',
-    detail: `${notes.join('\n\n')}\n\nYou can add packages in the Package Manager.`,
-  });
 }
 
 /** Where dialogs for projects start: next to the project that was opened last. */

@@ -18,11 +18,10 @@ Easel does not need anything else in it; any such app can be opened.
   `projects.json` ([where that is](#code-editor)).
 - Below that is the path of the new folder, or why it cannot be made. A folder of that name can be there
   already if it is empty.
-- **Packages**: the [packages](packages.md) on the list of this computer, each with a checkbox. The checked ones
-  are added like with the Package Manager, in their newest version. If one cannot be added, for example
-  without internet, Easel says why and opens the project without it. Not there if the list is empty.
 - At the bottom left are the versions of Easel and PlayCanvas that the project gets, which cannot be chosen,
   and a link to download a newer Easel if there is one.
+
+[Packages](packages.md) are added in the Package Manager once the project is open.
 
 **Create Project** makes the folder and opens the project. With the name `MyGame` and the template **Basic**, it
 has:

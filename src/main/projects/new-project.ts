@@ -3,16 +3,12 @@ import { readdir } from 'node:fs/promises';
 import { isAbsolute, join, resolve } from 'node:path';
 import {
   isProjectTemplate,
-  type NewProjectPackage,
   type NewProjectPlace,
   type NewProjectRequest,
 } from '../../shared/new-project';
 import { asRecord } from '../../shared/records';
 import { readJson, writeJson } from './json-file';
-import { previewFolder, readOnline } from './online-packages';
-import { readPackageInfo } from './package-info';
 import { fileNameOf } from './project-info';
-import { readRegistry } from './template/easel-packages.mjs';
 
 const DEFAULT_NAME = 'My Game';
 /** Leaves room for the paths of the files in the folder, which Windows limits. */
@@ -74,39 +70,9 @@ export function freeName(folder: string): string {
   return name;
 }
 
-/** The packages of this computer: folders of the user, and those listed from repositories. */
-export function packagesForNew(): NewProjectPackage[] {
-  try {
-    const folders = Object.entries(readRegistry().packages).filter(([, path]) => isFolder(path));
-    const places = new Map(Object.keys(readOnline()).map((name) => [name, previewFolder(name)]));
-    for (const [name, path] of folders) places.set(name, path);
-    return [...places]
-      .map(([name, path]) => describe(name, path))
-      .sort((a, b) => a.title.localeCompare(b.title));
-  } catch (error) {
-    console.error(error); // the Package Manager says what is wrong with the list
-    return [];
-  }
-}
-
-function describe(name: string, folder: string): NewProjectPackage {
-  try {
-    const { title = name, description } = readPackageInfo(folder) ?? {};
-    return { name, title, ...(description ? { description } : {}) };
-  } catch {
-    return { name, title: name };
-  }
-}
-
 export function isNewProjectRequest(value: unknown): value is NewProjectRequest {
-  const { name, folder, template, packages } = asRecord(value);
-  return (
-    typeof name === 'string' &&
-    typeof folder === 'string' &&
-    isProjectTemplate(template) &&
-    Array.isArray(packages) &&
-    packages.every((item) => typeof item === 'string')
-  );
+  const { name, folder, template } = asRecord(value);
+  return typeof name === 'string' && typeof folder === 'string' && isProjectTemplate(template);
 }
 
 function isFolder(path: string): boolean {

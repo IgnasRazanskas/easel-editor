@@ -47,7 +47,7 @@ seven colors picked from the folder's path.
 With no projects, the middle of the page says **No projects yet**.
 
 - **Search projects** shows only the projects with the text in their name, in any case. `Escape` clears it.
-- **New Project** opens a screen with a template, the name, the location and packages, and makes the project in a
+- **New Project** opens a screen with a template, the name and the location, and makes the project in a
   new folder with its name ([details](projects.md#a-new-project)).
 - **Open Project…** opens the folder of an existing Vite + PlayCanvas app.
 - **Settings…**, in the side bar, opens the [Settings window](#settings) with only the
