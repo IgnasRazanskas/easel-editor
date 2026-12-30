@@ -18,7 +18,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import type { AppBase, Entity, RenderComponent, SoundInstance3d } from 'playcanvas';
 import type { Physics } from '../src/main/projects/template/src/easel/physics.js';
 import { TestBuffer } from '../src/shared/models/test-model';
@@ -94,6 +94,15 @@ async function switchWindow(action: () => Promise<void>): Promise<void> {
   // An editor cannot be used until its project is open.
   await page.locator('.toolbar, .launcher').first().waitFor({ state: 'attached' });
   await expect(page.locator('.editor-loading')).toHaveCount(0);
+}
+
+/** Creates a project in a new folder with the New Project screen, and opens it. */
+async function createProject(folder: string): Promise<void> {
+  await clickMenu('file.new-project');
+  const dialog = page.getByRole('dialog', { name: 'New Project' });
+  await dialog.getByRole('textbox', { name: 'Name' }).fill(basename(folder));
+  await dialog.getByRole('textbox', { name: 'Location' }).fill(dirname(folder));
+  await switchWindow(() => dialog.getByRole('button', { name: 'Create Project' }).click());
 }
 
 /** Starts the app, which shows the launcher. */
@@ -542,8 +551,7 @@ test('opens the project list, Settings, editor and Play on the chosen monitor af
 
 test('creates a project with a starter scene', async () => {
   const folder = join(temp, 'New Game');
-  await answerDialogs(folder);
-  await switchWindow(() => clickMenu('file.new-project'));
+  await createProject(folder);
   await expect(page.locator('.scene-row')).toHaveText('Main');
   await expect(hierarchyRows()).toHaveText(['Camera', 'Ground', 'Cube', 'Sun']);
   const manifest = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')) as object;
@@ -552,8 +560,7 @@ test('creates a project with a starter scene', async () => {
 
 test('plays the Vue menu and HUD with live edits and separate game input', async () => {
   const root = join(temp, 'New Game');
-  await answerDialogs(root);
-  await switchWindow(() => clickMenu('file.new-project'));
+  await createProject(root);
   await expect(page.locator('.scene-row')).toHaveText('Main');
   const game = await playSingle();
   await expect(game.locator('#message')).toHaveText('');
@@ -611,8 +618,7 @@ test('preloads a generated PlayCanvas font from a TrueType file', async () => {
 
 test('clicks and scrolls world buttons through the Vue overlay', async () => {
   const root = join(temp, 'New Game');
-  await answerDialogs(root);
-  await switchWindow(() => clickMenu('file.new-project'));
+  await createProject(root);
   await expect(page.locator('.scene-row')).toHaveText('Main');
   const file = join(root, 'public/scenes/Controls.scene.json');
   writeFileSync(
@@ -708,8 +714,7 @@ test('clicks and scrolls world buttons through the Vue overlay', async () => {
 
 test('edits a world screen label and renders translated glyphs in Play', async () => {
   const root = join(temp, 'New Game');
-  await answerDialogs(root);
-  await switchWindow(() => clickMenu('file.new-project'));
+  await createProject(root);
   await expect(page.locator('.scene-row')).toHaveText('Main');
   const file = join(root, 'public/scenes/Sign.scene.json');
   writeFileSync(join(root, 'public/Label.ttf'), systemFont());
@@ -855,8 +860,7 @@ test('resizes and moves a UI Element with the rect gizmo', async () => {
 
 test('shares live translations between Vue and PlayCanvas text Elements', async () => {
   const root = join(temp, 'New Game');
-  await answerDialogs(root);
-  await switchWindow(() => clickMenu('file.new-project'));
+  await createProject(root);
   await expect(page.locator('.scene-row')).toHaveText('Main');
   const game = await playSingle();
   await expect(game.locator('#message')).toHaveText('');
@@ -929,8 +933,7 @@ test('links a package from an existing folder without changing its files', async
 
 test('links a package, locates it after a move and shares the engine in Play, dev and builds', async () => {
   const root = join(temp, 'New Game');
-  await answerDialogs(root);
-  await switchWindow(() => clickMenu('file.new-project'));
+  await createProject(root);
   await expect(page.locator('.scene-row')).toHaveText('Main');
   const folder = join(temp, 'Library Sources');
   await answerDialogs(folder);
@@ -1069,8 +1072,7 @@ test('links a package, locates it after a move and shares the engine in Play, de
 
 test('previews Rapier colliders and drops a cube in Play, Vite dev and a build', async () => {
   const root = join(temp, 'New Game');
-  await answerDialogs(root);
-  await switchWindow(() => clickMenu('file.new-project'));
+  await createProject(root);
   await expect(page.locator('.scene-row')).toHaveText('Main');
   const add = async (label: string): Promise<void> => {
     await inspector().getByRole('button', { name: 'Add Component' }).click();
@@ -1146,8 +1148,7 @@ test('previews Rapier colliders and drops a cube in Play, Vite dev and a build',
 
 test('runs a built project with the same settings, helpers and imported engine as Play', async () => {
   const root = join(temp, 'New Game');
-  await answerDialogs(root);
-  await switchWindow(() => clickMenu('file.new-project'));
+  await createProject(root);
   await expect(page.locator('.scene-row')).toHaveText('Main');
   mkdirSync(join(root, 'public/scripts'));
   writeFileSync(join(root, 'public/number.json'), '{"value":20}');

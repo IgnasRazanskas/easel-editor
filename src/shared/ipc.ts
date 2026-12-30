@@ -4,6 +4,7 @@
  */
 
 import type { DeleteQuestion, OpenScene } from './asset-uses';
+import type { NewProjectPlace, NewProjectRequest, NewProjectState } from './new-project';
 import type {
   BuildDestinations,
   BuildOptions,
@@ -72,6 +73,8 @@ export type PlayInstances = 1 | 2;
 
 /** Commands the native application menu sends to the editor. */
 export type MenuCommand =
+  /** Opens the New Project screen, also in the list of projects. */
+  | { kind: 'new-project' }
   | { kind: 'new-scene' }
   | { kind: 'open-scene' }
   | { kind: 'save-scene' }
@@ -216,8 +219,14 @@ export interface DroppedFile {
 export interface ProjectsBridge {
   /** Projects that were opened or created before, most recently opened first. */
   list: () => Promise<RecentProject[]>;
-  /** Asks for a name and folder, then creates a project and opens it. */
-  create: () => Promise<void>;
+  /** What the New Project screen shows when it opens. */
+  readNew: () => Promise<NewProjectState>;
+  /** Where a new project would be, and what is wrong with that, if anything. */
+  checkNew: (name: string, folder: string) => Promise<NewProjectPlace>;
+  /** Asks for the folder to make a project in, starting at one. Null means cancelled. */
+  chooseNewFolder: (folder: string) => Promise<string | null>;
+  /** Creates a project and opens it. Also resolves if that was cancelled or did not work. */
+  create: (request: NewProjectRequest) => Promise<void>;
   /** Asks for the folder of a project and opens it. */
   choose: () => Promise<void>;
   /** Opens a project from the list. */
@@ -636,7 +645,10 @@ export interface EaselBridge {
 
 export const IpcChannel = {
   ListProjects: 'easel:list-projects',
-  NewProject: 'easel:new-project',
+  ReadNewProject: 'easel:read-new-project',
+  CheckNewProject: 'easel:check-new-project',
+  ChooseNewProjectFolder: 'easel:choose-new-project-folder',
+  CreateProject: 'easel:create-project',
   ChooseProject: 'easel:choose-project',
   OpenProject: 'easel:open-project',
   RemoveProject: 'easel:remove-project',

@@ -20,6 +20,7 @@ import type {
   ProjectHistory,
 } from '../shared/claude';
 import type { TaskList } from '../shared/claude-tasks';
+import type { NewProjectPlace, NewProjectState } from '../shared/new-project';
 import type { CatalogPackage, PackageChangeResult } from '../shared/packages';
 import type { CodeCheckState } from '../shared/problems';
 import type { ProgramState } from '../shared/programs';
@@ -52,7 +53,12 @@ function subscribe<T>(channel: string, listener: (message: T) => void): () => vo
 
 const projects: ProjectsBridge = {
   list: () => ipcRenderer.invoke(IpcChannel.ListProjects) as Promise<RecentProject[]>,
-  create: () => ipcRenderer.invoke(IpcChannel.NewProject) as Promise<void>,
+  readNew: () => ipcRenderer.invoke(IpcChannel.ReadNewProject) as Promise<NewProjectState>,
+  checkNew: (name, folder) =>
+    ipcRenderer.invoke(IpcChannel.CheckNewProject, name, folder) as Promise<NewProjectPlace>,
+  chooseNewFolder: (folder) =>
+    ipcRenderer.invoke(IpcChannel.ChooseNewProjectFolder, folder) as Promise<string | null>,
+  create: (request) => ipcRenderer.invoke(IpcChannel.CreateProject, request) as Promise<void>,
   choose: () => ipcRenderer.invoke(IpcChannel.ChooseProject) as Promise<void>,
   open: (path) => ipcRenderer.invoke(IpcChannel.OpenProject, path) as Promise<void>,
   remove: (path) => ipcRenderer.invoke(IpcChannel.RemoveProject, path) as Promise<void>,

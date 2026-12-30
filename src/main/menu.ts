@@ -14,6 +14,7 @@ const CMD_OR_CTRL = /CmdOrCtrl|CommandOrControl/;
 export interface MenuActions {
   /** The editor window, which handles the commands for scenes. */
   getWindow: () => BrowserWindow | null;
+  /** Opens the New Project screen in the window that is open. */
   newProject: () => void;
   openProject: () => void;
   /** Goes back to the launcher. */

@@ -30,6 +30,9 @@ beforeEach(() => {
   ];
   projects = {
     list: () => Promise.resolve(list),
+    readNew: vi.fn(() => new Promise<never>(() => undefined)),
+    checkNew: vi.fn(() => Promise.resolve({ path: '', problem: null })),
+    chooseNewFolder: vi.fn(() => Promise.resolve(null)),
     create: vi.fn(() => Promise.resolve()),
     choose: vi.fn(() => Promise.resolve()),
     open: vi.fn(() => Promise.resolve()),
@@ -229,7 +232,7 @@ it('explains how to add projects when there are none', async () => {
   choose?.click();
   create?.click();
   expect(projects.choose).toHaveBeenCalledOnce();
-  expect(projects.create).toHaveBeenCalledOnce();
+  expect(projects.readNew).toHaveBeenCalledOnce();
 });
 
 it('keeps the rows when nothing changed, so clicks are not lost', async () => {

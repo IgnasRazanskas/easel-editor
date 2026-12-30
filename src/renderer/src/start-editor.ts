@@ -38,6 +38,7 @@ import { InspectorSections } from './extensions/inspector-sections';
 import { InspectorPanel } from './ui/inspector-panel';
 import { createLayout } from './ui/layout';
 import { LivePanels } from './ui/live-panels';
+import { openNewProject } from './ui/new-project';
 import { showNotification } from './ui/notifications';
 import { PhoneTest } from './ui/phone-test';
 import './ui/phone-test.css';
@@ -447,8 +448,13 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
     finder.open(actions, () => area && focus.moveTo(area));
   };
   bridge?.onMenuCommand((command) => {
-    if (loading.isOpen) return;
-    if (document.querySelector('.game-settings[open], .sprite-editor[open]')) return;
+    const isDialogOpen = !!document.querySelector('.game-settings[open], .sprite-editor[open]');
+    // Works while the project still opens, or cannot.
+    if (command.kind === 'new-project') {
+      if (!isDialogOpen) void openNewProject(bridge.projects);
+      return;
+    }
+    if (loading.isOpen || isDialogOpen) return;
     if (command.kind === 'find-action') return void findAction();
     if (command.kind === 'packages') return packages?.open();
     if (command.kind === 'package-command') return extensions.runCommand(command.id);

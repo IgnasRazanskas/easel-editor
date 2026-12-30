@@ -46,12 +46,14 @@ import {
 } from '../shared/claude';
 import type { OpenScene } from '../shared/asset-uses';
 import { isTaskChange } from '../shared/claude-tasks';
+import type { NewProjectRequest, NewProjectState } from '../shared/new-project';
 import type { PackageChangeResult } from '../shared/packages';
 import { isCodePlace, type CodePlace } from '../shared/problems';
 import { isLiveRequest } from '../shared/live-game';
 import { isLivePictureRequest } from '../shared/live-picture';
 import { asRecord } from '../shared/records';
 import type { SettingsState } from '../shared/settings';
+import { newerReleases } from '../shared/updates';
 import {
   isVersionControlAction,
   type ChangedFile,
@@ -86,6 +88,13 @@ import {
   otherEngine,
   questionAboutEngine,
 } from './projects/engine-version';
+import {
+  checkNewProject,
+  freeName,
+  isNewProjectRequest,
+  NewProjectFolder,
+  packagesForNew,
+} from './projects/new-project';
 import type { Question } from './projects/package-question';
 import { moveOwnFolders, moveProject, moveTarget } from './projects/move-project';
 import { isProjectOpen, markOpen } from './projects/open-marks';
@@ -111,6 +120,8 @@ if (userData) app.setPath('userData', userData);
 registerAssetScheme();
 
 const registry = new ProjectRegistry(join(app.getPath('userData'), 'projects.json'));
+
+const newProjectFolder = new NewProjectFolder(join(app.getPath('userData'), 'new-project.json'));
 
 /** The user's own choices for Easel, such as `codeEditor`. The Settings window writes it. */
 const preferencesFile = getPreferencesFile();
@@ -413,15 +424,64 @@ async function chooseProject(): Promise<void> {
   if ((await mayOpen(project)) && (await canLeaveScene())) await openProject(project);
 }
 
-async function chooseNewProject(): Promise<void> {
-  const folder = await askToSave(currentWindow(), {
-    title: 'New Project',
-    buttonLabel: 'Create Project',
-    nameFieldLabel: 'Project name:',
-    defaultPath: join(projectsFolder(), 'My Game'),
-    properties: ['createDirectory'],
+/** What the New Project screen shows when it opens. */
+function readNewProject(): NewProjectState {
+  const folder = newProjectFolder.read() ?? projectsFolder();
+  const { releases, downloads } = updates.read();
+  const [newest] = newerReleases({ current: app.getVersion(), releases, downloads });
+  return {
+    name: freeName(folder),
+    folder,
+    easel: runningVersion(),
+    engine: ENGINE_VERSION,
+    newer: newest ? { version: newest.version, downloads } : null,
+    packages: packagesForNew(),
+  };
+}
+
+async function createNewProject(request: NewProjectRequest): Promise<void> {
+  const { path, problem } = await checkNewProject(request.name, request.folder);
+  if (problem !== null) throw new Error(problem);
+  if (!(await canLeaveScene())) return;
+  const project = await createProject(path, request.template);
+  newProjectFolder.save(dirname(path));
+  // Listed even if a package takes long and Easel is closed meanwhile.
+  registry.add(project);
+  await addPackages(project, request.packages);
+  await openProject(project);
+}
+
+/** Adds packages to a new project. It can be used without those that do not work. */
+async function addPackages({ path: root }: ProjectInfo, names: readonly string[]): Promise<void> {
+  const parent = currentWindow();
+  if (names.length === 0 || !parent) return;
+  const notes: string[] = [];
+  for (const name of names) {
+    try {
+      const result = await changePackage(
+        { action: 'add', name },
+        {
+          root,
+          chooseFolder: () => Promise.resolve(null),
+          trash: (path) => shell.trashItem(path),
+          projects: () => registry.list().map(({ path }) => path),
+          ask: (question) => askAboutPackages(parent, question),
+          askAboutEditor: () => Promise.resolve(false), // the editor asks once it is open
+        },
+      );
+      if (result?.warning) notes.push(`${name}: ${result.warning}`);
+    } catch (error) {
+      notes.push(
+        `${name} was not added: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+  if (notes.length === 0) return;
+  await dialog.showMessageBox(parent, {
+    type: 'warning',
+    message: 'The project was created, but not all went well with its packages',
+    detail: `${notes.join('\n\n')}\n\nYou can add packages in the Package Manager.`,
   });
-  if (folder && (await canLeaveScene())) await openProject(await createProject(folder));
 }
 
 /** Where dialogs for projects start: next to the project that was opened last. */
@@ -484,7 +544,22 @@ function registerLauncherIpc(): void {
   ipcMain.handle(IpcChannel.ListProjects, async () =>
     Promise.all((await registry.recent()).map(withDetails)),
   );
-  ipcMain.handle(IpcChannel.NewProject, () => switchProject(chooseNewProject));
+  ipcMain.handle(IpcChannel.ReadNewProject, () => readNewProject());
+  ipcMain.handle(IpcChannel.CheckNewProject, (_event, name: unknown, folder: unknown) =>
+    checkNewProject(String(name), String(folder)),
+  );
+  ipcMain.handle(IpcChannel.ChooseNewProjectFolder, (_event, folder: unknown) =>
+    askToOpen(currentWindow(), {
+      title: 'Choose Where to Make the Project',
+      buttonLabel: 'Choose Folder',
+      defaultPath: typeof folder === 'string' && existsSync(folder) ? folder : projectsFolder(),
+      properties: ['openDirectory', 'createDirectory'],
+    }),
+  );
+  ipcMain.handle(IpcChannel.CreateProject, (_event, request: unknown) => {
+    if (!isNewProjectRequest(request)) throw new TypeError('Expected a project to create');
+    return switchProject(() => createNewProject(request), 'Could not create the project.');
+  });
   ipcMain.handle(IpcChannel.ChooseProject, () => switchProject(chooseProject));
   ipcMain.handle(IpcChannel.OpenProject, (_event, path: unknown) =>
     withPath(path, openRegisteredProject),
@@ -1222,7 +1297,8 @@ function showMenu(packageCommands: readonly PackageCommand[] = []): void {
   };
   const actions: MenuActions = {
     getWindow: () => editor?.window ?? null,
-    newProject: switchAfterClick(chooseNewProject),
+    newProject: () =>
+      currentWindow()?.webContents.send(IpcChannel.MenuCommand, { kind: 'new-project' }),
     openProject: switchAfterClick(chooseProject),
     showProjects: switchAfterClick(leaveProject),
     openSettings: () => settingsWindow.open(currentWindow()),

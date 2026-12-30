@@ -3,6 +3,7 @@ import type { RecentProject } from '../../../shared/project';
 import { showContextMenu, type MenuEntry } from '../ui/context-menu';
 import { h } from '../ui/dom';
 import { icon, type IconName } from '../ui/icons';
+import { openNewProject } from '../ui/new-project';
 import { ChangelogPanel } from './changelog';
 import { askToDeleteProject } from './delete-project';
 import './launcher.css';
@@ -56,7 +57,7 @@ export class Launcher {
   private shown = '';
 
   constructor(private readonly projects: ProjectsBridge) {
-    const create = button('New Project', 'plus', () => void projects.create());
+    const create = button('New Project', 'plus', () => void openNewProject(projects));
     create.classList.add('primary');
     this.searchInput.addEventListener('input', () => this.filter());
     this.searchInput.addEventListener('keydown', (e) => {
@@ -228,6 +229,12 @@ export function startLauncher(root: HTMLElement): void {
     void changelog?.refresh();
   };
   window.addEventListener('focus', refresh);
+  // A Mac has the menu bar here too.
+  window.easel?.onMenuCommand(({ kind }) => {
+    if (kind === 'new-project' && !document.querySelector('dialog[open]')) {
+      void openNewProject(projects);
+    }
+  });
   refresh();
 }
 

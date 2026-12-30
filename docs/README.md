@@ -32,7 +32,8 @@ reads its scripts.
 
 Everything Easel saves is readable JSON, so a scene can be written by hand:
 
-1. Start from a project made by **New Project** ([its files](projects.md#a-new-project)).
+1. Start from a project made by **New Project** ([its files](projects.md#a-new-project) and
+   [templates](projects.md#templates)).
 2. Write scripts in `src/scripts/` ([Scripts](scripts.md)).
 3. Write scenes in `public/scenes/` and prefabs anywhere below `public/`
    ([Scenes and prefabs](scene-format.md)). Fill in `scripts` with the attribute types of the

@@ -51,7 +51,7 @@ export function onlineFile(): string {
 }
 
 /** What an online package says about itself, whether it is downloaded or not. */
-function previewFolder(name: string): string {
+export function previewFolder(name: string): string {
   return join(downloadsFolder(), name, 'preview');
 }
 
