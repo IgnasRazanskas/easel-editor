@@ -99,6 +99,8 @@ export type VersionControlAction =
   /** Makes a repository of the project. */
   | { action: 'init' }
   | { action: 'commit'; message: string; paths: string[]; author?: Author }
+  /** Only the branch and commit the user confirmed. Returns its original message. */
+  | { action: 'uncommit'; branch: string; commit: string }
   /** Brings files back to how they were in the open commit. New ones are deleted. */
   | { action: 'discard'; paths: string[] }
   /** Makes a branch and opens it. Changes that were not committed come along. */
@@ -118,7 +120,7 @@ export type VersionControlAction =
 
 /** True if a message from the renderer is something the user can do. */
 export function isVersionControlAction(value: unknown): value is VersionControlAction {
-  const { action, message, paths, author, name, branch, path, contents, side } = (value ??
+  const { action, message, paths, author, name, branch, commit, path, contents, side } = (value ??
     {}) as Record<string, unknown>;
   const isText = (text: unknown): text is string => typeof text === 'string';
   const isAuthor = author === undefined || hasAuthor(author);
@@ -131,6 +133,8 @@ export function isVersionControlAction(value: unknown): value is VersionControlA
       return isAuthor;
     case 'commit':
       return isText(message) && Array.isArray(paths) && paths.every(isText) && isAuthor;
+    case 'uncommit':
+      return isText(branch) && isText(commit) && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(commit);
     case 'discard':
       return Array.isArray(paths) && paths.every(isText);
     case 'create-branch':

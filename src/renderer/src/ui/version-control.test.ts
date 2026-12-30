@@ -187,6 +187,58 @@ it('uses the installed AI, reports generation errors and keeps merge messages in
   expect(message().value).toBe('Merge swamp');
 });
 
+it('confirms uncommit from History, restores the message and lets the user recommit a subset', async () => {
+  state = repository({ files: [] });
+  await panel.refresh();
+  await click('History');
+  await click('Uncommit Last…');
+  expect(find('.versions-form').textContent).toContain('aaaaaaa on main');
+  expect(document.activeElement?.textContent).toBe('Cancel');
+  await click('Cancel');
+  expect(ran).toEqual([]);
+  await click('Uncommit Last…');
+  bridge.run.mockImplementationOnce((action) => {
+    ran.push(action);
+    state = repository({ commit: 'b'.repeat(40) });
+    return Promise.resolve('Door and notes\n\nMove the door upstairs.');
+  });
+  await click('Uncommit', '.versions-form button');
+  expect(ran).toEqual([{ action: 'uncommit', branch: 'main', commit: 'a'.repeat(40) }]);
+  expect(context.replaceFiles).not.toHaveBeenCalled();
+  expect(find('.versions-commit').hidden).toBe(false);
+  expect(message().value).toBe('Door and notes\n\nMove the door upstairs.');
+  expect(document.activeElement).toBe(message());
+  find(`[aria-label="Commit ${NOTES}"]`).click();
+  message().value = 'Move the door';
+  await click('Commit 1 File');
+  expect(ran.at(-1)).toEqual({ action: 'commit', paths: [LEVEL], message: 'Move the door' });
+});
+
+it('blocks uncommit for unchecked or unsaved changes, including while confirming', async () => {
+  const uncommit = () =>
+    all('.versions-header button').find(
+      (button) => button.textContent === 'Uncommit Last…',
+    ) as HTMLButtonElement;
+  await panel.refresh();
+  find('.versions-choose input').click();
+  expect(uncommit().disabled).toBe(true);
+  state = repository({ files: [] });
+  await panel.refresh();
+  expect(uncommit().disabled).toBe(false);
+  await click('Uncommit Last…');
+  isDirty = true;
+  panel.updateDirty();
+  expect(uncommit().disabled).toBe(true);
+  await click('Uncommit', '.versions-form button');
+  expect(ran).toEqual([]);
+  expect(find('[role=alert]').textContent).toContain('unsaved changes');
+  await click('Cancel');
+  isDirty = false;
+  state = repository({ files: [], upstream: { name: 'origin/main', ahead: 0, behind: 0 } });
+  await panel.refresh();
+  expect(uncommit().disabled).toBe(true);
+});
+
 it('commits the files that are chosen', async () => {
   await panel.refresh();
   expect(texts('.version-file .version-name')).toEqual(['Level.scene.json', NOTES]);

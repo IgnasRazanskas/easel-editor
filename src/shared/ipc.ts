@@ -431,8 +431,8 @@ export interface VersionControlBridge {
   /** The versions of a file that a merge needs a decision about. */
   conflict(path: string): Promise<ConflictVersions>;
   /**
-   * Does something, and sends what changed in the project before it resolves to what to tell the
-   * user.
+   * Does something and sends what changed. Returns the original message for uncommit,
+   * otherwise a status message for the user.
    */
   run(action: VersionControlAction): Promise<string>;
 }

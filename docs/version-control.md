@@ -18,7 +18,7 @@ the closed panel [on that bar](editor.md#arranging-the-panels). It is closed at 
 
 ```
 ┌ Scene ─ Version Control ─────────────────────────────────────────────┐
-│ [main ▾] [New Branch…] [Merge…] [Pull (1)] [Push (2)]            [⟳] │
+│ [main ▾] [New Branch…] [Merge…] [Uncommit Last…] [Pull] [Push]   [⟳] │
 ├─ Changes (2) ── History ───┬─────────────────────────────────────────┤
 │ ☑ All files [Discard Ch…]  │ public/scenes/Main.scene.json           │
 │ ☑ Main.scene.json changed ←│ Tower / Door  Changed                   │
@@ -103,6 +103,26 @@ file contents. Easel can include excerpts from up to eight small source or text 
 The AI sees neither the chat history nor the editor's tools. Claude uses Haiku and ChatGPT uses the
 default Codex model at low effort. Easel waits up to 30 seconds and reuses the last suggestion for
 the same summary and AI while the project stays open. It creates no chat, commit or project file.
+
+### Uncommitting the last commit
+
+To fix a message or leave files out of a local commit, click **Uncommit Last…** in the top bar.
+Check the branch and the first seven characters of the commit hash, then click **Uncommit**.
+**Cancel** keeps the commit. This works from **Changes** and **History**.
+
+The whole repository must be clean, including staged, unchecked and new files outside the project.
+Ignored files do not count. Save unsaved editor changes and commit or discard pending changes first.
+Easel checks again when you confirm. It refuses to uncommit if the branch or last commit changed,
+if a merge or another Git operation is in progress, or if no branch is open. The commit must
+change files only inside the project. Merge commits, empty commits and commits already on a
+remote branch known to Git are excluded. Easel does not contact the server to check.
+
+The branch moves back one commit. For a first commit the branch has no commits again. The files on
+disk and the Git index stay as they were, so the changes are staged. **Changes** opens with every
+file checked. The message box gets the previous title and body unless you already wrote a draft.
+Edit the message, uncheck any files to leave out and click **Commit … Files**. For example, after
+uncommitting a change to `Level.scene.json` and `notes.txt`, uncheck `notes.txt` and commit the scene
+as `Move the tower door`. The notes stay staged and listed in **Changes** for a later commit.
 
 ## Discarding changes
 
@@ -269,7 +289,7 @@ JSON by line, which can break a scene without reporting a conflict.
 
 - Clone, add or change a server, or fetch without pulling. Use another Git program for that.
 - Force a push, pull with a rebase, or push tags.
-- Go back to an earlier commit, restore a file from the history, or discard only a part of the
+- Go back to an arbitrary commit, restore a file from the history, or discard only a part of the
   changes of a file. Use `git restore` or `git switch` for that; Easel notices the change.
 - Stash, tag, rebase, cherry-pick, revert, amend, or rename and delete branches. While a rebase,
   cherry-pick or revert of another program is unfinished, the panel only shows files.

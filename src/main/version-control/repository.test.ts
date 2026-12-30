@@ -130,6 +130,87 @@ it('makes a repository and commits the chosen files', async () => {
   expect(commit?.date).toBeGreaterThan(Date.now() - 60_000);
 });
 
+describe('uncommit', () => {
+  const last = () =>
+    ({ action: 'uncommit', branch: 'main', commit: git('rev-parse', 'HEAD') }) as const;
+
+  it('restores a full message and keeps unchecked additions and deletions for later', async () => {
+    await run({ action: 'init' });
+    write({ 'a.txt': 'before', 'old.txt': 'old' });
+    await commitAll('Base');
+    const base = last().commit;
+    write({ 'a.txt': 'after', 'old.txt': null, 'new.txt': 'new' });
+    const message = 'Change the level\n\nMove the door.\nKeep the stairs.';
+    await commitAll(message);
+    expect(await run(last())).toBe(message);
+    expect((await state()).commit).toBe(base);
+    expect(read('a.txt')).toBe('after');
+    expect(read('new.txt')).toBe('new');
+    expect(existsSync(join(project, 'old.txt'))).toBe(false);
+    await run({ action: 'commit', paths: ['a.txt'], message: 'Move the door' });
+    expect((await repository.history(0)).map(({ subject }) => subject)).toEqual([
+      'Move the door',
+      'Base',
+    ]);
+    expect((await state()).files).toEqual([
+      { path: 'new.txt', status: 'added' },
+      { path: 'old.txt', status: 'deleted' },
+    ]);
+    await commitAll('Remaining files');
+    expect((await state()).files).toEqual([]);
+  });
+
+  it('can redo the first commit on the same branch', async () => {
+    await run({ action: 'init' });
+    write({ 'start.txt': 'start' });
+    await commitAll('Initial');
+    expect(await run(last())).toBe('Initial');
+    expect(await state()).toMatchObject({ branch: 'main', commit: null });
+    expect(read('start.txt')).toBe('start');
+    await run({ action: 'commit', paths: ['start.txt'], message: 'Start here' });
+    expect(await repository.history(0)).toMatchObject([{ subject: 'Start here' }]);
+    expect((await state()).files).toEqual([{ path: '.gitignore', status: 'added' }]);
+  });
+
+  it('rejects stale confirmations, new, modified and staged files and published commits', async () => {
+    await run({ action: 'init' });
+    write({ 'a.txt': 'before' });
+    await commitAll('Base');
+    const old = last();
+    expect(isVersionControlAction({ ...old, commit: 'HEAD' })).toBe(false);
+    write({ 'a.txt': 'after' });
+    await expect(run(old)).rejects.toThrow('changes');
+    git('add', 'a.txt');
+    await expect(run(old)).rejects.toThrow('changes');
+    await commitAll('After');
+    const current = last();
+    await expect(run(old)).rejects.toThrow('changed');
+    await expect(run({ ...current, branch: 'other' })).rejects.toThrow('changed');
+    write({ 'new.txt': 'keep me' });
+    await expect(run(current)).rejects.toThrow('changes');
+    expect(read('new.txt')).toBe('keep me');
+    write({ 'new.txt': null });
+    git('update-ref', 'refs/remotes/origin/main', current.commit);
+    await expect(run(current)).rejects.toThrow('already on origin/main');
+    expect(last()).toEqual(current);
+  });
+
+  it('does not uncommit changes outside a nested project or mix in other work there', async () => {
+    execFileSync('git', ['init', '--quiet', '--initial-branch=main', root]);
+    write({ '.gitignore': 'gitconfig\n', 'outside.txt': 'outside' }, root);
+    write({ 'a.txt': 'before' });
+    git('add', '-A');
+    git('-c', 'user.name=Ada', '-c', 'user.email=a@example.com', 'commit', '-m', 'Both');
+    await expect(run(last())).rejects.toThrow('outside the project');
+    write({ 'a.txt': 'after' });
+    await commitAll('Inside');
+    write({ 'outside.txt': 'new' }, root);
+    await expect(run(last())).rejects.toThrow('whole repository');
+    write({ 'outside.txt': 'outside' }, root);
+    expect(await run(last())).toBe('Inside');
+  });
+});
+
 it('describes only checked changes on disk, including untracked files, without staging', async () => {
   await run({ action: 'init' });
   write({ 'src/[x].js': 'oldSpeed', 'src/x.js': 'unchanged', 'gone.txt': 'bye' });
@@ -325,6 +406,9 @@ describe('merging', () => {
     expect(await state()).toMatchObject({ files: [], merge: null });
     const [merge] = await repository.history(0);
     expect(merge?.subject).toBe("Merge branch 'feature' into main");
+    await expect(run({ action: 'uncommit', branch: 'main', commit: merge!.hash })).rejects.toThrow(
+      'merge commit',
+    );
     // What it brought into main.
     expect(await repository.commitFiles(merge!.hash)).toEqual([{ path: MAIN, status: 'changed' }]);
   });

@@ -221,7 +221,7 @@ export class Repository {
     });
   }
 
-  /** Does something the user asked for. Resolves to what to tell them. */
+  /** Resolves to a status message, or the restored commit message for uncommit. */
   run(action: VersionControlAction): Promise<string> {
     return this.explained(async () => {
       if (action.action === 'init') return this.init();
@@ -231,6 +231,8 @@ export class Repository {
       switch (action.action) {
         case 'commit':
           return this.commit(state, action.message, action.paths, action.author);
+        case 'uncommit':
+          return this.uncommit(state, action.branch, action.commit);
         case 'discard':
           return this.discard(state, action.paths);
         case 'create-branch':
@@ -439,6 +441,65 @@ export class Repository {
     const options = ['--quiet', '--only', `--message=${text}`];
     await this.git(['commit', ...options, ...FROM_INPUT], listInput(files));
     return `Committed ${files.length === 1 ? files[0]!.path : `${files.length} files`}.`;
+  }
+
+  /** Move only the branch. Keeping the index also keeps newly added files available to recommit. */
+  private async uncommit(state: RepositoryState, branch: string, commit: string): Promise<string> {
+    requireNoMerge(state);
+    if (requireBranch(state) !== branch || state.commit !== commit) {
+      throw new Error('The branch or its last commit changed. Check it again.');
+    }
+    if (state.files.length) throw new Error('Commit or discard your changes before uncommitting.');
+
+    // Read the actual parent lines, even in a shallow clone where log can show a false root.
+    const raw = await this.text(['cat-file', 'commit', commit]);
+    const end = raw.indexOf('\n\n');
+    const parents = [...raw.slice(0, end).matchAll(/^parent ([a-f0-9]+)$/gm)];
+    if (parents.length > 1) throw new Error('A merge commit cannot be uncommitted here.');
+    const parent = parents[0]?.[1];
+    if (parent && !(await this.resolve(`${parent}^{commit}`))) {
+      throw new Error('The previous commit is missing from this copy of the repository.');
+    }
+    const location = await this.locate();
+    if (!location) throw new Error('This project is not in a repository.');
+    const files = await this.text([
+      'diff-tree',
+      '--root',
+      '-r',
+      '-z',
+      '--no-commit-id',
+      '--name-only',
+      '--no-renames',
+      '--no-relative',
+      commit,
+    ]);
+    if (!files) throw new Error('This commit has no file changes to bring back.');
+    if (files.split('\0').some((path) => path && !path.startsWith(location.prefix))) {
+      throw new Error('This commit changes files outside the project.');
+    }
+    const published = await this.text([
+      'for-each-ref',
+      '--count=1',
+      '--format=%(refname:short)',
+      `--contains=${commit}`,
+      'refs/remotes',
+    ]);
+    if (published.trim()) throw new Error(`This commit is already on ${published.trim()}.`);
+
+    // Unlike the panel's list, check the entire working tree, including staged and new files.
+    const dirty = await this.text([
+      'status',
+      '--porcelain=v1',
+      '-z',
+      '--untracked-files=normal',
+      '--ignore-submodules=none',
+    ]);
+    if (dirty) throw new Error('The whole repository must be clean before uncommitting.');
+    const ref = `refs/heads/${branch}`;
+    // Git verifies the old value atomically. For the first commit HEAD stays on the unborn branch.
+    const move = parent ? [ref, parent, commit] : ['-d', ref, commit];
+    await this.git(['update-ref', '-m', 'Easel: uncommit last commit', ...move]);
+    return raw.slice(end + 2).trimEnd();
   }
 
   private async discard(state: RepositoryState, paths: readonly string[]): Promise<string> {

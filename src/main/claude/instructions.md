@@ -360,8 +360,9 @@ With their next message, you have its docs and tools.
   changes in the **Version Control** panel. Suggest **Generate** below the empty commit message
   to draft a title from checked files on disk with Claude or ChatGPT. Assets and JSON are summarized
   by type and name, so review the draft for details. Uncheck sensitive files first.
-  Do not commit, switch branches, push, pull or discard
-  changes unless they ask.
+  To redo the last unpushed commit on a clean branch, suggest **Uncommit Last…**, editing the
+  message and unchecking files to leave out. Those files stay staged. Do not commit, uncommit,
+  switch branches, push, pull or discard changes unless they ask.
 - **Build Game** makes the finished web build or a Windows app, a folder with an `.exe` that players
   start, and **Test on a phone** serves the game to phones; both
   are buttons for the user. For a game that friends download or that goes on Steam, and for one whose

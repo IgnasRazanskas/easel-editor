@@ -82,6 +82,7 @@ export class VersionControlPanel {
   private draftChanged = false;
 
   private readonly header = h('div', { class: 'versions-header' });
+  private readonly uncommitButton = button('Uncommit Last…', () => this.askToUncommit());
   /** A question or form about what a button of the header does. */
   private readonly form = h('div', { class: 'versions-form', attrs: { hidden: '' } });
   private readonly notice = h('p', { class: 'versions-notice' });
@@ -487,7 +488,9 @@ export class VersionControlPanel {
     refresh.title = 'Look for changes';
     refresh.setAttribute('aria-label', refresh.title);
     refresh.append(icon('rotate'));
-    const server = merge ? [abort] : [create, mergeButton, ...this.serverButtons(state)];
+    const server = merge
+      ? [abort]
+      : [create, mergeButton, this.uncommitButton, ...this.serverButtons(state)];
     this.keepingFocus(() => this.header.replaceChildren(select, ...server, refresh));
   }
 
@@ -577,6 +580,34 @@ export class VersionControlPanel {
   private askToAbort({ merge }: RepositoryState): void {
     const text = `Go back to before the merge of ${merge?.branch}? What you decided is lost.`;
     this.showForm('Abort Merge', () => this.run({ action: 'abort-merge' }), h('p', { text }));
+  }
+
+  private askToUncommit(): void {
+    const { branch, commit } = this.repository ?? {};
+    if (!branch || !commit) return;
+    const question = `Uncommit ${commit.slice(0, 7)} on ${branch}? Its files will stay on disk as checked changes. You can edit the message and uncheck files before committing again.`;
+    this.showForm(
+      'Uncommit',
+      async () => {
+        const done = await this.whileBusy(async (bridge) => {
+          await this.context.settled();
+          const problem = this.uncommitProblem();
+          if (problem) throw new Error(problem);
+          const message = await bridge.run({ action: 'uncommit', branch, commit });
+          this.message.value ||= message;
+          this.excluded.clear();
+          this.selection = null;
+          this.closeCommit();
+          this.tab = 'changes';
+          this.status.textContent =
+            'Uncommitted the last commit. Review the checked files and message.';
+        });
+        if (done) this.message.focus();
+        return done;
+      },
+      h('p', { text: question }),
+    );
+    this.form.querySelector<HTMLElement>('button[type="button"]')?.focus();
   }
 
   private askToDiscard(files: readonly ChangedFile[]): void {
@@ -719,6 +750,22 @@ export class VersionControlPanel {
         : `Commit ${count === 1 ? '1 File' : `${count} Files`}`;
     this.commitButton.textContent = isDirty ? `Save and ${what}` : what;
     this.commitButton.disabled = state.merge ? hasConflicts : count === 0 && !isDirty;
+    const reason = this.uncommitProblem();
+    this.uncommitButton.disabled = reason !== null;
+    this.uncommitButton.title =
+      reason ?? 'Bring the last commit back to Changes and keep its files on disk';
+  }
+
+  private uncommitProblem(): string | null {
+    const state = this.repository;
+    if (!state?.branch || !state.commit) return 'Open a branch with a commit first.';
+    if (state.blocked) return state.blocked;
+    if (state.merge) return 'Finish or abort the merge first.';
+    if (this.context.isDirty() || state.files.length) {
+      return 'Uncommit requires a clean repository and no unsaved changes.';
+    }
+    if (state.upstream?.ahead === 0) return 'The last commit is already on the server.';
+    return null;
   }
 
   // --- History -----------------------------------------------------------------------------------
