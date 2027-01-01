@@ -18,7 +18,7 @@ export interface SceneTool extends PackageToolHandlers {
 
 /**
  * The tools that packages add to the Scene view: a strip of buttons at its left, and a line at the
- * bottom that says how to use the one that is active.
+ * bottom that says how to use the one whose button the mouse is over.
  */
 export class SceneTools {
   private readonly strip = h('div', {
@@ -28,6 +28,7 @@ export class SceneTools {
   private readonly hint = h('div', { class: 'scene-tool-hint', attrs: { role: 'status' } });
   private readonly tools = new Map<string, { tool: SceneTool; button: HTMLElement }>();
   private active: SceneTool | null = null;
+  private hovered: SceneTool | null = null;
 
   /** @param use Gives the active tool the mouse over the Scene view. */
   constructor(
@@ -41,6 +42,7 @@ export class SceneTools {
     for (const event of ['scene-replaced', 'prefab-mode-changed'] as const) {
       editor.events.on(event, () => editor.setPackageTool(null));
     }
+    this.hover(null);
     this.update();
   }
 
@@ -52,15 +54,19 @@ export class SceneTools {
       title: shortcut ? `${title} (${shortcut})` : title,
       attrs: { type: 'button', 'aria-label': title },
     });
+    if (tool.hint) button.setAttribute('aria-description', tool.hint);
     if (shortcut) button.setAttribute('aria-keyshortcuts', shortcut.replace('Ctrl', 'Control'));
     button.append(tool.icon);
     button.addEventListener('click', () => this.toggle(id));
+    button.addEventListener('mouseenter', () => this.hover(tool));
+    button.addEventListener('mouseleave', () => this.hover(null));
     this.tools.set(id, { tool, button });
     this.strip.append(button);
     this.update();
     return () => {
       if (this.tools.get(id)?.tool !== tool) return;
       if (this.active === tool) this.editor.setPackageTool(null);
+      if (this.hovered === tool) this.hover(null);
       this.tools.delete(id);
       button.remove();
       this.update();
@@ -99,7 +105,11 @@ export class SceneTools {
       button.classList.toggle('active', isActive);
       button.setAttribute('aria-pressed', String(isActive));
     }
-    this.hint.hidden = !this.active?.hint;
-    this.hint.textContent = this.active?.hint ?? '';
+  }
+
+  private hover(tool: SceneTool | null): void {
+    this.hovered = tool;
+    this.hint.hidden = !tool?.hint;
+    this.hint.textContent = tool?.hint ?? '';
   }
 }

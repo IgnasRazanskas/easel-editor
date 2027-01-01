@@ -243,7 +243,7 @@ export interface ToolOptions {
   id: string;
   title: string;
   icon?: Icon;
-  /** How to use it, shown at the bottom of the Scene view while the tool is active. */
+  /** How to use it, shown at the bottom of the Scene view while the mouse is over its button. */
   hint?: string;
   /** Such as `'B'` or `'Shift+B'`. Starts and stops the tool. */
   shortcut?: string;

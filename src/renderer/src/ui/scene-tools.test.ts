@@ -54,12 +54,25 @@ describe('SceneTools', () => {
     button('block').click();
     expect(use).toHaveBeenLastCalledWith(block);
     expect(button('block').getAttribute('aria-pressed')).toBe('true');
-    expect(hint().textContent).toBe('How to use block');
     button('cut').click();
     expect(button('block').getAttribute('aria-pressed')).toBe('false');
     editor.setTool('translate');
     expect(log).toEqual(['start block', 'stop block', 'start cut', 'stop cut']);
     expect(use).toHaveBeenLastCalledWith(null);
+  });
+
+  it('says how to use a tool only while the mouse is over its button', () => {
+    const remove = tools.add(toolOf('block', log));
+    expect(hint().hidden).toBe(true);
+    button('block').dispatchEvent(new MouseEvent('mouseenter'));
+    expect(hint().hidden).toBe(false);
+    expect(hint().textContent).toBe('How to use block');
+    button('block').click();
+    button('block').dispatchEvent(new MouseEvent('mouseleave'));
+    expect(editor.packageTool).toBe('block');
+    expect(hint().hidden).toBe(true);
+    button('block').dispatchEvent(new MouseEvent('mouseenter'));
+    remove();
     expect(hint().hidden).toBe(true);
   });
 
