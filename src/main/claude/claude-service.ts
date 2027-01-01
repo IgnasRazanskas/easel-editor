@@ -14,6 +14,7 @@ import {
   type ChatItem,
   type ChatMessage,
   type ChatOptions,
+  type ChatPermission,
   type ChatUpdate,
   type ClaudeModel,
   type ClaudeState,
@@ -450,6 +451,11 @@ export class ClaudeService implements ChatHost, TaskHost {
     // What the user allowed in the chat itself stays allowed in it.
     const { edits } = chat.stored.options;
     return this.sendIn(chat, message, edits === 'all' ? { ...options, edits } : options).id;
+  }
+
+  setPermission(id: string, edits: ChatPermission): void {
+    const chat = this.require(id);
+    chat.configure({ ...chat.stored.options, edits });
   }
 
   hasChat(id: string): boolean {

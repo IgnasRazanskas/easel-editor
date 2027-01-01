@@ -266,9 +266,12 @@ messages.
   - Tasks that were added meanwhile are planned before the next group begins. One that builds directly
     on a group that was begun can go on in the chat of that group, if both are of the same AI.
 - **Stop** stops the task that is worked on. **Start** goes on with it in the same chat.
-- **Ask before edits** (at first) or **Edit without asking** is for all tasks of the project, and saved
-  with the list. The AI asks for commands and web pages either way, in the chat of the group, and the
-  list waits for the answer. What was allowed in a chat, also **Allow All in This Chat**, does not count for the next group. If the
+- **Ask before edits** (at first), **Edit without asking** or **Allow everything** is for the chats of all
+  tasks of the project, and saved with the list. With the first two, the AI still asks for commands and
+  web pages, in the chat of the group, and the list waits for the answer. With **Allow everything**, it
+  asks only its own questions. A change also counts for the task that is worked on: **Allow everything**
+  answers what it is asking for, and another choice takes that back in the chats of all groups.
+- What was allowed in a chat itself, also **Allow All in This Chat**, does not count for the next group. If the
   panel cannot be seen, a notification tells about the question, and also when the list has ended.
 - When the **usage limit** of the Claude or ChatGPT plan is reached, the list waits until it resets, and
   then goes on by itself in the same chat. The panel shows when, and which plan it is. If the time is
@@ -484,6 +487,7 @@ reads it when the project is opened and writes over it, so do not edit it while 
 
 - `agent` is `"claude"` or `"chatgpt"`: who does a group, and at the end, who makes the next plan. It is
   `"claude"` if it is missing, as in lists from before there was a choice.
+- `edits` is `"ask"`, `"accept"` (edit without asking) or `"all"` (allow everything).
 - `state` is `"waiting"`, `"running"`, `"done"` or `"failed"`. `isBegun` says that the AI got the task,
   so that it goes on with it instead of starting. `result` is the end of what the AI said, or why it is
   not done, with at most 1,200 characters.

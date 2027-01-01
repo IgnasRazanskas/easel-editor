@@ -685,8 +685,8 @@ it('adds tasks and starts them', async () => {
   const texts = ['Make a key', 'Make a door'];
   expect(bridge.changeTasks).toHaveBeenLastCalledWith({ kind: 'add', texts });
   expect(input.value).toBe('');
-  await choose('Changes of files by tasks', 'accept');
-  expect(bridge.changeTasks).toHaveBeenLastCalledWith({ kind: 'edits', edits: 'accept' });
+  await choose('Permissions of tasks', 'all');
+  expect(bridge.changeTasks).toHaveBeenLastCalledWith({ kind: 'edits', edits: 'all' });
   await click('Plan');
   expect(bridge.changeTasks).toHaveBeenLastCalledWith({ kind: 'plan' });
   await click('Start');

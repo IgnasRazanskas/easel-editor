@@ -3,12 +3,13 @@ import { join } from 'node:path';
 import {
   AGENT_NAMES,
   isAgent,
+  isChatPermission,
   isEffort,
   isModelName,
   type AgentId,
   type ChatMessage,
   type ChatOptions,
-  type EditPermission,
+  type ChatPermission,
 } from '../../shared/claude';
 import {
   isTaskPlanned,
@@ -37,6 +38,8 @@ export interface TaskHost {
   hasChat(chat: string): boolean;
   isBusy(chat: string): boolean;
   stop(chat: string): void;
+  /** Changes what a chat is allowed to do without asking, also in the middle of a task. */
+  setPermission(chat: string, edits: ChatPermission): void;
   tasksChanged(list: TaskList): void;
 }
 
@@ -66,7 +69,7 @@ interface Saved {
   tasks: ClaudeTask[];
   groups: TaskGroup[];
   agent: AgentId;
-  edits: EditPermission;
+  edits: ChatPermission;
 }
 
 /**
@@ -157,7 +160,7 @@ export class TaskRunner {
         this.saved.agent = change.agent;
         break;
       case 'edits':
-        this.saved.edits = change.edits;
+        this.allow(change.edits);
         break;
       case 'plan':
         this.planOnly();
@@ -207,6 +210,20 @@ export class TaskRunner {
     this.forgetLimit();
     if (this.current) this.current.task.state = 'waiting';
     this.save();
+  }
+
+  /** Changes what all tasks are allowed to do, also the one that waits for the user now. */
+  private allow(edits: ChatPermission): void {
+    const wasEverything = this.saved.edits === 'all';
+    this.saved.edits = edits;
+    if (edits === 'all') {
+      if (this.current) this.host.setPermission(this.current.chat, edits);
+    } else if (wasEverything) {
+      // Chats keep that everything is allowed in them, so it has to be taken back in each.
+      for (const { chat } of this.saved.groups) {
+        if (chat !== null && this.host.hasChat(chat)) this.host.setPermission(chat, edits);
+      }
+    }
   }
 
   // --- Working through it ------------------------------------------------------------------------
@@ -465,7 +482,7 @@ function readSaved(file: string): Saved {
     tasks: known,
     groups: sorted.filter((group) => group.tasks.length > 0),
     agent: isAgent(agent) ? agent : 'claude', // lists from before there was a choice
-    edits: edits === 'accept' ? 'accept' : 'ask',
+    edits: isChatPermission(edits) ? edits : 'ask',
   };
 }
 

@@ -5,11 +5,12 @@
 
 import {
   isAgent,
+  isChatPermission,
   isEffort,
   isModelName,
   type AgentId,
+  type ChatPermission,
   type ClaudeEffort,
-  type EditPermission,
 } from './claude';
 import { isRecord } from './records';
 
@@ -54,7 +55,8 @@ export interface TaskList {
   groups: TaskGroup[];
   /** Who makes the next plan, and does the groups in it. */
   agent: AgentId;
-  edits: EditPermission;
+  /** What all of its chats are allowed to do without asking. */
+  edits: ChatPermission;
   state: TaskListState;
   /** Who plans, works, or has nothing left at the moment. */
   worker: AgentId;
@@ -87,7 +89,7 @@ export type TaskChange =
   | ({ kind: 'configure'; group: string } & Pick<TaskGroup, 'agent' | 'model' | 'effort'>)
   /** Chooses who makes the next plan, and does the groups in it. */
   | { kind: 'agent'; agent: AgentId }
-  | { kind: 'edits'; edits: EditPermission }
+  | { kind: 'edits'; edits: ChatPermission }
   /** Sorts the tasks that did not begin into groups. */
   | { kind: 'plan' }
   /** Works through the list, and tries again what failed. It plans first what is not planned. */
@@ -113,7 +115,7 @@ export function isTaskChange(value: unknown): value is TaskChange {
     case 'agent':
       return isAgent(value.agent);
     case 'edits':
-      return value.edits === 'ask' || value.edits === 'accept';
+      return isChatPermission(value.edits);
     case 'clear-done':
     case 'plan':
     case 'start':

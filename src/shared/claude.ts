@@ -40,12 +40,11 @@ export const AGENT_EFFORTS: Readonly<Record<AgentId, readonly ClaudeEffort[]>> =
   chatgpt: ['low', 'medium', 'high', 'xhigh'],
 };
 
-/** Whether Claude asks before it edits files. It asks for commands and the like either way. */
-export const EDIT_PERMISSIONS = ['ask', 'accept'] as const;
-export type EditPermission = (typeof EDIT_PERMISSIONS)[number];
-
-/** For a chat, the user can also allow everything. Only its questions are asked then. */
-export const CHAT_PERMISSIONS = [...EDIT_PERMISSIONS, 'all'] as const;
+/**
+ * What Claude does without asking: nothing that changes something, edits of files, or everything.
+ * It asks for commands and the like unless everything is allowed, and its questions either way.
+ */
+export const CHAT_PERMISSIONS = ['ask', 'accept', 'all'] as const;
 export type ChatPermission = (typeof CHAT_PERMISSIONS)[number];
 
 /** What the user chooses for each chat. Null leaves it to the settings of the program. */
@@ -334,6 +333,10 @@ export function isModelName(value: unknown): value is string {
   return typeof value === 'string' && /^[\w.:/@[\]-]{1,200}$/.test(value) && !value.startsWith('-');
 }
 
+export function isChatPermission(value: unknown): value is ChatPermission {
+  return (CHAT_PERMISSIONS as readonly unknown[]).includes(value);
+}
+
 /** Reads options that were saved or sent. What is not valid gets its default. */
 export function readChatOptions(value: unknown): ChatOptions {
   const { agent, model, effort, edits } = isRecord(value) ? value : {};
@@ -341,7 +344,7 @@ export function readChatOptions(value: unknown): ChatOptions {
     agent: isAgent(agent) ? agent : 'claude', // chats from before there was a choice
     model: isModelName(model) ? model : null,
     effort: isEffort(effort) ? effort : null,
-    edits: CHAT_PERMISSIONS.find((permission) => permission === edits) ?? 'ask',
+    edits: isChatPermission(edits) ? edits : 'ask',
   };
 }
 

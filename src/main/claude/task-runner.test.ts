@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { ChatMessage, ChatOptions } from '../../shared/claude';
+import type { ChatMessage, ChatOptions, ChatPermission } from '../../shared/claude';
 import type { ClaudeTask, TaskGroup, TaskList } from '../../shared/claude-tasks';
 import type { TurnResult } from './chat';
 import { UsageLimitError, type PlanRequest } from './task-planner';
@@ -38,6 +38,7 @@ const host = {
   hasChat: (chat: string) => chats.has(chat),
   isBusy: (chat: string) => busy.has(chat),
   stop: vi.fn((_chat: string) => undefined),
+  setPermission: vi.fn((_chat: string, _edits: ChatPermission) => undefined),
   tasksChanged: vi.fn((_list: TaskList) => undefined),
 };
 
@@ -116,6 +117,24 @@ it('does a group in one chat, and tells what follows', async () => {
   expect(sent[1]!.message.note).not.toContain('leave them for later');
   expect(host.plan).toHaveBeenCalledOnce();
   expect(runner.read()).toMatchObject({ state: 'idle', isStarted: false, problem: null });
+});
+
+it('allows everything in the chats of all tasks, until the user takes it back', async () => {
+  await add('door', 'menu');
+  await change({ kind: 'start' });
+  await change({ kind: 'edits', edits: 'all' });
+  expect(host.setPermission.mock.calls).toEqual([['chat-1', 'all']]);
+  await finish();
+  expect(sent[1]).toMatchObject({ chat: 'chat-2', options: { edits: 'all' } });
+  runner.dispose();
+  runner = new TaskRunner(root, host);
+  expect(runner.read().edits).toBe('all');
+  host.setPermission.mockClear();
+  await change({ kind: 'edits', edits: 'accept' });
+  expect(host.setPermission.mock.calls).toEqual([
+    ['chat-1', 'accept'],
+    ['chat-2', 'accept'],
+  ]);
 });
 
 it('passes on what was made to the groups that need it', async () => {

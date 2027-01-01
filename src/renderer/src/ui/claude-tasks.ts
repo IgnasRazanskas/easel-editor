@@ -5,6 +5,7 @@ import {
   AGENT_NAMES,
   EFFORT_NAMES,
   type AgentId,
+  type ChatPermission,
   type ClaudeEffort,
   type ClaudeModel,
 } from '../../../shared/claude';
@@ -72,8 +73,8 @@ export class TasksView {
     attrs: { 'aria-label': 'AI for tasks' },
   });
   private readonly edits = h('select', {
-    title: 'Whether the AI asks before it changes files. It asks for commands either way.',
-    attrs: { 'aria-label': 'Changes of files by tasks' },
+    title: 'What the AI has to ask you for, in the chats of all tasks',
+    attrs: { 'aria-label': 'Permissions of tasks' },
   });
   private readonly planButton = button('Plan', () => void this.actions.change({ kind: 'plan' }));
   private readonly startButton = button('Start', () => void this.actions.change({ kind: 'start' }));
@@ -96,11 +97,12 @@ export class TasksView {
     this.clearButton.title = 'Take what is done off the list. The chats stay.';
     this.edits.add(new Option('Ask before edits', 'ask'));
     this.edits.add(new Option('Edit without asking', 'accept'));
+    this.edits.add(new Option('Allow everything', 'all'));
     this.agent.addEventListener('change', () => {
       void this.actions.change({ kind: 'agent', agent: chosenAgent(this.agent) });
     });
     this.edits.addEventListener('change', () => {
-      const edits = this.edits.value === 'accept' ? 'accept' : 'ask';
+      const edits = this.edits.value as ChatPermission;
       void this.actions.change({ kind: 'edits', edits });
     });
     const form = h('form', { class: 'claude-new-task' }, this.input, this.addButton);
