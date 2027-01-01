@@ -3912,9 +3912,12 @@ test('lets a package add tools, panels and commands to the editor', async () => 
 
   // The tool has the mouse to itself. The wheel changes the height, and not the speed of the camera.
   const hint = page.locator('.scene-tool-hint');
+  const tool = page.getByRole('button', { name: 'House', exact: true });
   const label = page.locator('.scene-label');
   const height = sidebar.getByRole('textbox', { name: 'Height' });
-  await page.getByRole('button', { name: 'House', exact: true }).click();
+  await expect(hint).toBeHidden();
+  await tool.click();
+  await expect(tool).toHaveAttribute('aria-pressed', 'true');
   await expect(hint).toHaveText('Drag on the ground.');
   const drag = async (): Promise<void> => {
     await page.mouse.move(box.x + box.width * 0.35, box.y + box.height * 0.65);
@@ -3922,6 +3925,7 @@ test('lets a package add tools, panels and commands to the editor', async () => 
     await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.7, { steps: 5 });
   };
   await drag();
+  await expect(hint).toBeHidden(); // it is only there while the mouse is over the button
   await expect(label).toHaveText('3 m');
   await page.mouse.wheel(0, -200);
   await expect(label).toHaveText('5 m');
@@ -3936,14 +3940,14 @@ test('lets a package add tools, panels and commands to the editor', async () => 
   await drag();
   await page.keyboard.press('Escape');
   await page.mouse.up();
-  await expect(hint).toBeVisible();
+  await expect(tool).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
-  await expect(hint).toBeHidden();
+  await expect(tool).toHaveAttribute('aria-pressed', 'false');
   await expect(hierarchyRows()).toHaveCount(2);
 
   // A press on the button of a tool is not also a click on the scene behind it, which is empty.
-  await page.getByRole('button', { name: 'House', exact: true }).dblclick();
-  await expect(hint).toBeHidden();
+  await tool.dblclick();
+  await expect(tool).toHaveAttribute('aria-pressed', 'false');
   await page.waitForTimeout(300); // What is under a click is found a few frames later.
   await expect(inspector().locator('[data-section="town/about"]')).toContainText('Selected: 1');
 
@@ -3953,9 +3957,9 @@ test('lets a package add tools, panels and commands to the editor', async () => 
   await page.keyboard.press('Control+z');
   await expect(hierarchyRows()).toHaveCount(2);
   await page.keyboard.press('b');
-  await expect(hint).toBeVisible();
+  await expect(tool).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('b');
-  await expect(hint).toBeHidden();
+  await expect(tool).toHaveAttribute('aria-pressed', 'false');
 
   // N closes and opens the tab that was used last.
   await page.keyboard.press('n');
