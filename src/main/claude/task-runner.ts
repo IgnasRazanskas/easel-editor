@@ -23,7 +23,7 @@ import { readJson, writeJson } from '../projects/json-file';
 import type { TurnResult } from './chat';
 import { createPrivateFolder, privateFolder } from './private-folder';
 import { UsageLimitError, type PlanRequest } from './task-planner';
-import type { UsageLimit } from './usage-limit';
+import { resumeTime, type UsageLimit } from './usage-limit';
 
 type EditorDescription = Omit<ChatMessage, 'text' | 'note'>;
 
@@ -47,10 +47,6 @@ const VERSION = 1;
 const FOLDER = 'tasks';
 /** How much of a result is kept, which is also what later groups are told. */
 const MAX_RESULT = 1200;
-/** Added to the time of a reset, which is not exact. */
-const RESET_MARGIN_MS = 60_000;
-/** How long to wait for a reset if its time is not known. */
-const UNKNOWN_RESET_MS = 15 * 60_000;
 /** A long timer stands still while the computer sleeps, so the time is looked at again and again. */
 const RESET_CHECK_MS = 20_000;
 /** When this many tasks fail in a row without a word of the AI, the others would as well. */
@@ -184,6 +180,11 @@ export class TaskRunner {
     this.current = null;
     this.finishTask(current.task, result, reply);
     this.changed();
+    void this.advance();
+  }
+
+  /** Call when a chat that the list may wait for does not have to go on anymore. */
+  chatFreed(): void {
     void this.advance();
   }
 
@@ -361,9 +362,7 @@ export class TaskRunner {
   private waitForReset({ resetsAt, needsCredits }: UsageLimit, problem: string): void {
     if (!this.isStarted) return;
     if (needsCredits && resetsAt === null) return this.halt(problem);
-    const now = Date.now();
-    this.resumesAt =
-      resetsAt !== null && resetsAt > now ? resetsAt + RESET_MARGIN_MS : now + UNKNOWN_RESET_MS;
+    this.resumesAt = resumeTime(resetsAt);
     this.resetTimer = setInterval(() => {
       if (this.resumesAt === null || Date.now() < this.resumesAt) return;
       this.forgetLimit();

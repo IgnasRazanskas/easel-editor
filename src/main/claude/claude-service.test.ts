@@ -17,7 +17,7 @@ const CHATGPT = { ...DEFAULT_CHAT_OPTIONS, agent: 'chatgpt' } as const;
 
 /** Stands in for Claude Code: it speaks the same messages, and does what the user text says. */
 const FAKE = String.raw`
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 const args = process.argv.slice(2);
 const session = '11111111-1111-4111-8111-111111111111';
@@ -125,7 +125,9 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       { value: 'default', displayName: 'Default', description: 'Best' },
       { value: 'big', displayName: 'Big', supportedEffortLevels: ['low', 'huge'] },
     ];
-    const response = request.subtype === 'initialize' ? { models } : {};
+    const limits = existsSync('usage.json') ? JSON.parse(readFileSync('usage.json', 'utf8')) : null;
+    const answers = { initialize: { models }, get_usage: { rate_limits: limits } };
+    const response = answers[request.subtype] ?? {};
     say({ type: 'control_response', response: { subtype: 'success', request_id, response } });
     if (request.subtype === 'interrupt') result(undefined, { subtype: 'error_during_execution', is_error: true });
   } else run(message.message.content);
@@ -675,6 +677,77 @@ it('waits with the task list when the usage limit is reached', async () => {
   const { chat } = service.tasks.read().groups[0]!;
   expect(shown(service.open(chat!).items)).toEqual(['limited', 'Limit']);
 });
+
+/** Sets how much of the session of the plan is used, and when it resets. */
+function use(percent: number, resetsAt = Date.now() + 3_600_000): void {
+  const session = { utilization: percent, resets_at: new Date(resetsAt).toISOString() };
+  writeFileSync(join(root, 'usage.json'), JSON.stringify({ five_hour: session }));
+  writeFileSync(join(root, 'used'), String(percent));
+}
+const paused = (id: string) => wait(() => expect(service.open(id).pause).not.toBeNull());
+
+it('asks before it sends a message with little usage left, and sends it after the reset', async () => {
+  use(93);
+  const id = send('hello');
+  await paused(id);
+  const held = service.open(id);
+  expect(held).toMatchObject({ title: 'hello', state: 'idle', items: [] });
+  expect(held.pause).toMatchObject({ left: 7, resumesAt: null });
+  expect(held.queue.map(({ text }) => text)).toEqual(['hello']);
+
+  service.answerPause(id, 'wait');
+  expect(service.open(id).pause!.resumesAt).toBe(held.pause!.resetsAt! + 60_000);
+  const now = vi.spyOn(Date, 'now').mockReturnValue(held.pause!.resetsAt! + 61_000);
+  try {
+    use(0, held.pause!.resetsAt! + 20_000_000);
+    await vi.waitFor(() => expect(service.open(id).items).not.toEqual([]), { timeout: 9000 });
+  } finally {
+    now.mockRestore();
+  }
+  expect(shown((await finished(id)).items)).toEqual(['hello', 'Hi there\u2028!']);
+  expect(service.open(id).queue).toEqual([]);
+}, 15_000);
+
+it('sends a message anyway, or takes back one that was not sent', async () => {
+  use(95);
+  const id = send('hello', null, CHATGPT);
+  await paused(id);
+  service.answerPause(id, 'now');
+  expect(shown((await finished(id)).items)).toEqual(['hello', 'Hi there!']);
+  send('think', id, CHATGPT);
+  await paused(id);
+  service.answerPause(id, 'cancel');
+  expect(service.open(id)).toMatchObject({ pause: null, queue: [], state: 'idle' });
+  const other = send('hello');
+  await paused(other);
+  service.answerPause(other, 'cancel');
+  expect(service.read().chats.map((chat) => chat.id)).toEqual([id]);
+});
+
+it('goes on with a message after the limit was reached in the middle of it', async () => {
+  for (const options of [DEFAULT_CHAT_OPTIONS, CHATGPT]) {
+    const id = send('limited', null, options);
+    await paused(id);
+    expect(service.open(id).pause).toEqual({
+      left: 0,
+      resetsAt: 4_102_444_800_000,
+      resumesAt: null,
+    });
+    send('hello', id, options);
+    service.answerPause(id, 'wait');
+    expect(service.open(id)).toMatchObject({ state: 'idle', queue: [{ text: 'hello' }] });
+    expect(service.open(id).pause!.resumesAt).toBe(4_102_444_860_000);
+    const now = vi.spyOn(Date, 'now').mockReturnValue(4_102_444_861_000);
+    try {
+      await vi.waitFor(() => expect(service.open(id).pause).toBeNull(), { timeout: 9000 });
+      const { items } = await finished(id);
+      const said = items.filter(({ kind }) => kind === 'user');
+      expect(shown(said)).toEqual(['limited', 'Continue', 'hello']);
+    } finally {
+      now.mockRestore();
+    }
+  }
+}, 30_000);
 
 it('does not go back while Claude works', async () => {
   const first = await say('put red');

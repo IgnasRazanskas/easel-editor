@@ -12,7 +12,10 @@ export interface AgentProcess {
   readonly isRunning: boolean;
   /** Tells the program something, which is a `user` message. */
   send(message: Message): void;
-  /** Asks the program for something: to `initialize`, or to `interrupt` what it is doing. */
+  /**
+   * Asks the program for something: to `initialize`, to `interrupt` what it is doing, or with
+   * `get_usage` what is left of the plan of the user.
+   */
   request(request: Message): Promise<Message>;
   /** Lets the program end. Only while it does nothing: it would finish what it is doing first. */
   close(): void;

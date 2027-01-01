@@ -160,6 +160,23 @@ export type PermissionAnswer =
 /** `waiting` is while there are permission requests. */
 export type ChatState = 'idle' | 'running' | 'waiting';
 
+/**
+ * A chat that waits for the usage of the plan of the user: little was left when a message was sent, or
+ * nothing in the middle of one.
+ */
+export interface ChatPause {
+  /** How much of the session is left, in percent. Zero if the plan has nothing left. */
+  left: number;
+  /** When there is more again, in milliseconds since 1970. Null if that is not known. */
+  resetsAt: number | null;
+  /** When the chat goes on by itself. Null until the user chose that. */
+  resumesAt: number | null;
+}
+
+/** Sends the messages when there is more again, right away, or not at all. */
+export const PAUSE_ANSWERS = ['wait', 'now', 'cancel'] as const;
+export type PauseAnswer = (typeof PAUSE_ANSWERS)[number];
+
 export interface ChatSummary {
   id: string;
   title: string;
@@ -167,6 +184,8 @@ export interface ChatSummary {
   updated: number;
   options: ChatOptions;
   state: ChatState;
+  /** Only while the chat is idle. */
+  pause: ChatPause | null;
 }
 
 export interface Chat extends ChatSummary {
@@ -318,6 +337,10 @@ export function isPermissionAnswer(value: unknown): value is PermissionAnswer {
   const isText = message === undefined || typeof message === 'string';
   const hasTexts = isRecord(answers) && Object.values(answers).every((a) => typeof a === 'string');
   return typeof allow === 'boolean' && areFlags && isText && hasTexts;
+}
+
+export function isPauseAnswer(value: unknown): value is PauseAnswer {
+  return (PAUSE_ANSWERS as readonly unknown[]).includes(value);
 }
 
 export function isAgent(value: unknown): value is AgentId {

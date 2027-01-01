@@ -3,7 +3,7 @@
  * text of the user says. It keeps what it was asked in `codex-calls.jsonl` of its folder.
  */
 
-import { appendFileSync, existsSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 
 const THREAD = '01a28fb5-35a0-7720-901d-c28fcb495cbf';
@@ -73,6 +73,8 @@ async function useTools({ url }) {
 }
 
 let servers = {};
+/** Percent of the session, which a test can put in a file. */
+let used = existsSync('used') ? Number(readFileSync('used', 'utf8')) : 20;
 async function run(text) {
   notify('turn/started', { turn: { id: 'turn-1' } });
   const diff = '@@ -1,2 +1,2 @@\n a\n-speed = 1;\n+speed = 2;\n';
@@ -135,6 +137,7 @@ async function run(text) {
       process.exit(3);
       break;
     case 'limited':
+      used = 100;
       complete('failed', { message: 'Limit reached', codexErrorInfo: 'usageLimitExceeded' });
       return;
     default:
@@ -151,7 +154,7 @@ const answers = {
   }),
   'account/rateLimits/read': () => ({
     rateLimits: {
-      primary: { usedPercent: 100, windowDurationMins: 300, resetsAt: 4102444800 },
+      primary: { usedPercent: used, windowDurationMins: 300, resetsAt: 4102444800 },
       secondary: { usedPercent: 40, windowDurationMins: 10080, resetsAt: 4202444800 },
     },
   }),

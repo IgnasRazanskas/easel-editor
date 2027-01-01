@@ -247,6 +247,15 @@ it('tells when the usage limit is reset', async () => {
   });
 });
 
+it('tells what is left of the plan like Claude Code', async () => {
+  const { rate_limits: limits } = await codex.request({ subtype: 'get_usage' });
+  expect(limits).toEqual({
+    five_hour: { utilization: 20, resets_at: '2100-01-01T00:00:00.000Z' },
+    seven_day: { utilization: 40, resets_at: '2103-03-04T09:46:40.000Z' },
+    extra_usage: { is_enabled: false },
+  });
+});
+
 it('says why it ended, why it cannot start and that a conversation is gone', async () => {
   codex.send({ message: { content: 'crash' } });
   await wait(() => expect(ended).toBe('out of luck'));

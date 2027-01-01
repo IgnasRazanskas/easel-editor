@@ -24,6 +24,7 @@ import type {
   ClaudeModel,
   ClaudeState,
   HistoryPoint,
+  PauseAnswer,
   PermissionAnswer,
   ProjectHistory,
   ToolResult,
@@ -461,6 +462,12 @@ export interface ClaudeBridge {
   send(id: string | null, message: ChatMessage, options: ChatOptions): Promise<Chat>;
   /** Does nothing if the message has already started. */
   deleteQueued(id: string, message: string): Promise<void>;
+  /**
+   * Chooses what happens with a chat that is paused, because little or nothing is left of the plan.
+   * Does nothing if it went on already. Cancelling empties the queue, and deletes a chat in which
+   * nothing was said yet.
+   */
+  answerPause(id: string, answer: PauseAnswer): Promise<void>;
   /** Chooses the model and such, from the next message on. */
   configure(id: string, options: ChatOptions): Promise<void>;
   stop(id: string): Promise<void>;
@@ -756,6 +763,7 @@ export const IpcChannel = {
   OpenChat: 'easel:open-chat',
   SendChatMessage: 'easel:send-chat-message',
   DeleteQueuedMessage: 'easel:delete-queued-message',
+  AnswerPause: 'easel:answer-pause',
   ConfigureChat: 'easel:configure-chat',
   StopChat: 'easel:stop-chat',
   AnswerClaude: 'easel:answer-claude',

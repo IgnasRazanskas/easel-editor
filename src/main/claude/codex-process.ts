@@ -40,6 +40,8 @@ const NOT_SIGNED_IN =
 const TOKEN_VARIABLE = 'EASEL_TOOLS_TOKEN';
 /** The tool that plays a scene waits for the game, and a server may have to be built for it. */
 const TOOL_TIMEOUT_S = 900;
+/** The limit of a session is for a few hours, and the other one for a week. */
+const DAY_MINUTES = 24 * 60;
 const METHOD_NOT_FOUND = -32601;
 const MAX_MODEL_PAGES = 5;
 const NO_THREAD = /not found|no rollout|does not exist|unknown thread/i;
@@ -112,6 +114,7 @@ export class CodexProcess implements AgentProcess {
 
   async request({ subtype }: Message): Promise<Message> {
     if (subtype === 'initialize') return { models: await this.ready };
+    if (subtype === 'get_usage') return { rate_limits: await this.readUsage() };
     if (subtype === 'interrupt') await this.interrupt();
     return {};
   }
@@ -456,6 +459,21 @@ export class CodexProcess implements AgentProcess {
     }
   }
 
+  /** What is left of the plan, the way that Claude Code tells it. */
+  private async readUsage(): Promise<Message> {
+    await this.ready;
+    const limits = asRecord((await this.call('account/rateLimits/read')).rateLimits);
+    const windows = [limits.primary, limits.secondary].filter(isRecord);
+    const isSession = ({ windowDurationMins: minutes }: Message): boolean =>
+      typeof minutes === 'number' && minutes < DAY_MINUTES;
+    const { hasCredits, unlimited } = asRecord(limits.credits);
+    return {
+      five_hour: usageOf(windows.find(isSession)),
+      seven_day: usageOf(windows.find((entry) => !isSession(entry))),
+      extra_usage: { is_enabled: hasCredits === true || unlimited === true },
+    };
+  }
+
   // --- What the program asks for -----------------------------------------------------------------
 
   private async answer(id: unknown, method: string, params: Message): Promise<void> {
@@ -577,6 +595,12 @@ export class CodexProcess implements AgentProcess {
 }
 
 const effortOf = (entry: Message): unknown => entry.reasoningEffort;
+
+function usageOf(entry: Message | undefined): Message | null {
+  if (!entry || typeof entry.resetsAt !== 'number') return null;
+  const reset = new Date(entry.resetsAt * 1000).toISOString();
+  return { utilization: entry.usedPercent, resets_at: reset };
+}
 
 /** The tools that an item is shown as, with an id for each. */
 function toolsOf(item: Message): [string, ToolUse][] {

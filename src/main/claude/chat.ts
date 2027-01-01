@@ -9,9 +9,11 @@ import {
   type ChatItem,
   type ChatMessage,
   type ChatOptions,
+  type ChatPause,
   type ChatState,
   type ChatSummary,
   type ClaudeModel,
+  type PauseAnswer,
   type PermissionAnswer,
   type PermissionRequest,
   type TokenUsage,
@@ -24,7 +26,14 @@ import type { AgentProcess, Message, ProcessListener } from './claude-process';
 import type { StoredChat } from './chat-store';
 import { answerToolServer } from './tool-server';
 import { Transcript } from './transcript';
-import { nextUsageLimit, type UsageLimit } from './usage-limit';
+import {
+  LOW_USAGE,
+  nextUsageLimit,
+  readPlanUsage,
+  resumeTime,
+  type PlanUsage,
+  type UsageLimit,
+} from './usage-limit';
 
 /** How the work on a message ended. */
 export type TurnResult =
@@ -61,16 +70,43 @@ export interface ChatHost {
   changed(chat: ChatRunner, items: ChatItem[], queue?: Chat['queue']): void;
   /** The program said which models there are. */
   foundModels(agent: AgentId, models: ClaudeModel[]): void;
+  /** What a message tells about the editor. @param save Whether to save what is open first. */
+  describe(save: boolean): Promise<Pick<ChatMessage, 'editor' | 'project'>>;
+  /** Whether enough was left of the plan of the user a moment ago, so that nobody has to ask. */
+  hasPlenty(agent: AgentId): boolean;
+  /** What is left of it now. Null if nothing holds the user back, or it is not known. */
+  foundUsage(agent: AgentId, usage: Pick<PlanUsage, 'left'> | null): void;
   /** Claude may have changed files of the project. */
   changedFiles(): void;
   /** Claude changed something without the editor, which has to save what it has open now. */
   saveProject(): void;
 }
 
+interface SendOptions {
+  /** What the user wrote first, for a message that goes on with it after a limit. */
+  goal?: string;
+  /** For the task list, which waits for a reset of the limit itself. */
+  isTask?: boolean;
+  /** Whether the user chose to wait for usage before it. */
+  hasWaited?: boolean;
+}
+
+interface Queued {
+  id: string;
+  message: ChatMessage;
+  goal?: string;
+}
+
+interface Pause extends ChatPause {
+  /** The message that the limit interrupted. Null if it came before the first one of the queue. */
+  goal: string | null;
+}
+
 /** What the program does for one message of the user. */
 interface Turn {
   /** Null if the program went on by itself, such as after a command in the background. */
   message: ChatMessage | null;
+  about: SendOptions;
   /** Whether the version from before the message is kept, so that the program can start. */
   isReady: boolean;
   hasReply: boolean;
@@ -91,6 +127,11 @@ const TITLE_LENGTH = 60;
 const UPDATE_DELAY_MS = 40;
 /** How long the program has to stop before it is ended. */
 const STOP_WAIT_MS = 5000;
+/** How long the program has to say what is left of the plan, before the message is sent anyway. */
+const USAGE_WAIT_MS = 5000;
+/** A long timer stands still while the computer sleeps, so the time is looked at again and again. */
+const RESUME_CHECK_MS = 5000;
+const GO_ON = 'Continue';
 
 /** Claude would go on with what it remembers of the files. */
 const WENT_BACK =
@@ -130,7 +171,11 @@ export class ChatRunner {
   /** The options that the program was started with, as text. */
   private startedWith = '';
   private turn: Turn | null = null;
-  private readonly queue: { id: string; message: ChatMessage }[] = [];
+  private readonly queue: Queued[] = [];
+  /** While the program is asked what is left, before the first message of the queue. */
+  private isChecking = false;
+  private pause: Pause | null = null;
+  private resumeTimer: NodeJS.Timeout | undefined;
   /** What packages added to the instructions of the program. */
   private added = '';
   /** The tools of packages that the program was started with. */
@@ -174,12 +219,27 @@ export class ChatRunner {
 
   get state(): ChatState {
     if (this.requests.size > 0) return 'waiting';
+    if (this.pause) return 'idle';
     return this.turn || this.queue.length > 0 ? 'running' : 'idle';
   }
 
   get summary(): ChatSummary {
     const { id, title, updated, options } = this.stored;
-    return { id, title, updated, options, state: this.state };
+    const pause = this.pause && {
+      left: this.pause.left,
+      resetsAt: this.pause.resetsAt,
+      resumesAt: this.pause.resumesAt,
+    };
+    return { id, title, updated, options, state: this.state, pause };
+  }
+
+  get isPaused(): boolean {
+    return this.pause !== null;
+  }
+
+  /** Whether it will go on by itself. */
+  get isWaitingForReset(): boolean {
+    return this.pause !== null && this.pause.resumesAt !== null;
   }
 
   get openRequests(): PermissionRequest[] {
@@ -215,6 +275,7 @@ export class ChatRunner {
     const index = this.queue.findIndex((entry) => entry.id === id);
     if (index < 0) return; // It may already have started by the time the click arrives.
     this.queue.splice(index, 1);
+    if (this.queue.length === 0 && this.pause?.goal === null) this.endPause();
     this.update(this.queuedMessages);
   }
 
@@ -232,18 +293,34 @@ export class ChatRunner {
     this.update();
   }
 
-  send(message: ChatMessage): void {
+  /** Sends a message of the user, or asks first if little is left of the plan. */
+  begin(message: ChatMessage): void {
+    this.stored.title ||= titleOf(message.text);
+    this.stored.updated = Date.now();
+    this.queue.push({ id: randomUUID(), message });
+    void this.sendNext();
+  }
+
+  send(message: ChatMessage, about: SendOptions = {}): void {
     if (this.turn) throw new Error(`${this.name} is still working on the last message.`);
+    this.endPause();
     this.stored.title ||= titleOf(message.text);
     this.stored.updated = Date.now();
     this.transcript.addUser(message.text);
-    this.turn = newTurn(message);
+    this.turn = newTurn(message, about);
     this.update(this.queuedMessages);
     void this.run(this.turn);
   }
 
   /** Lets go of what Claude is doing. What it has done already stays. */
   stop(): void {
+    if (!this.turn && this.isChecking) {
+      // As if it was sent already, so that it is in the chat.
+      this.isChecking = false;
+      const next = this.queue.shift();
+      if (!next) return this.update();
+      this.send(next.message);
+    }
     const { turn, process } = this;
     if (!turn || turn.isStopping) return;
     turn.isStopping = true;
@@ -262,7 +339,7 @@ export class ChatRunner {
 
   /** Ends the program if it does nothing. The next message starts it again. */
   rest(): void {
-    if (this.turn) return;
+    if (this.turn || this.isChecking) return;
     const { process } = this;
     this.process = null;
     process?.close();
@@ -284,8 +361,122 @@ export class ChatRunner {
     process?.kill();
     this.transcript.stopTools();
     this.turn = null;
+    this.isChecking = false;
+    this.endPause();
     this.queue.length = 0;
     this.update([]);
+  }
+
+  // --- Waiting for usage -------------------------------------------------------------------------
+
+  /** What the user chose while the chat is paused. */
+  answerPause(answer: PauseAnswer): void {
+    const { pause } = this;
+    if (!pause) return; // it went on by the time the click arrives
+    if (answer === 'wait') return this.waitForReset(pause);
+    if (answer === 'cancel') {
+      this.endPause();
+      this.queue.length = 0;
+      return this.update([]);
+    }
+    if (pause.goal !== null) return; // nothing is left to send it with
+    this.endPause();
+    const next = this.queue.shift();
+    if (next) this.send(next.message, next);
+  }
+
+  /**
+   * Sends the first message of the queue, unless little is left of the plan of the user.
+   * @param hasWaited Whether the user chose to wait, which then also counts for the next reset.
+   */
+  private async sendNext(hasWaited = false): Promise<void> {
+    if (this.turn || this.isChecking || this.queue.length === 0) return;
+    if (!this.host.hasPlenty(this.agent)) {
+      this.isChecking = true;
+      this.update(this.queuedMessages);
+      const usage = await this.readUsage();
+      if (!this.isChecking) return; // stopped in the meantime
+      this.isChecking = false;
+      this.host.foundUsage(this.agent, usage);
+      if (this.turn) return; // the program went on by itself, and the message follows after that
+      if (this.queue.length === 0) return this.update();
+      if (usage && usage.left < LOW_USAGE) {
+        return this.hold({ ...usage, resumesAt: null, goal: null }, hasWaited);
+      }
+    }
+    const { message, goal } = this.queue.shift()!;
+    this.send(message, { ...(goal === undefined ? {} : { goal }), hasWaited });
+  }
+
+  /** Null if it does not work out: the program says what is wrong when it gets the message. */
+  private async readUsage(): Promise<PlanUsage | null> {
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      const process = await this.ready();
+      const late = new Promise<Message>((resolve) => {
+        timer = setTimeout(() => resolve({}), USAGE_WAIT_MS);
+      });
+      // Without the last part, Claude Code would read all chats of the user for it.
+      const request = process.request({ subtype: 'get_usage', skip_behaviors: true });
+      return readPlanUsage(await Promise.race([request, late]));
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private hold(pause: Pause, isWaiting: boolean): void {
+    this.endPause();
+    this.pause = pause;
+    this.rest(); // it can take hours
+    if (isWaiting) this.waitForReset(pause);
+    else this.update(this.queuedMessages);
+  }
+
+  private waitForReset(pause: Pause): void {
+    const isOver = pause.resetsAt !== null && pause.resetsAt <= Date.now();
+    pause.resumesAt = isOver ? Date.now() : resumeTime(pause.resetsAt);
+    clearInterval(this.resumeTimer);
+    this.resumeTimer = setInterval(() => void this.resume(pause), RESUME_CHECK_MS);
+    this.update(this.queuedMessages);
+    if (isOver) void this.resume(pause);
+  }
+
+  private async resume(pause: Pause): Promise<void> {
+    if (pause.resumesAt === null || Date.now() < pause.resumesAt) return;
+    clearInterval(this.resumeTimer);
+    const { goal } = pause;
+    if (goal !== null) {
+      try {
+        const editor = await this.host.describe(true);
+        if (this.pause !== pause) return;
+        this.queue.unshift({
+          id: randomUUID(),
+          message: { ...this.goOnWith(goal), ...editor },
+          goal,
+        });
+      } catch (error) {
+        if (this.pause !== pause) return;
+        const reason = error instanceof Error ? error.message : String(error);
+        this.transcript.addNotice('error', `${this.name} could not go on: ${reason}`);
+        pause.resumesAt = null;
+        return this.update();
+      }
+    }
+    this.endPause();
+    void this.sendNext(true);
+  }
+
+  private goOnWith(goal: string): Pick<ChatMessage, 'text' | 'note'> {
+    if (this.isCommand(goal)) return { text: goal };
+    const note = `The usage limit of the user stopped you before you were done with their message below. There is usage again, so go on where you stopped. Do not start over with what is done already. Their message was:\n${goal}`;
+    return { text: GO_ON, note };
+  }
+
+  private endPause(): void {
+    clearInterval(this.resumeTimer);
+    this.pause = null;
   }
 
   private async run(turn: Turn): Promise<void> {
@@ -370,9 +561,13 @@ export class ChatRunner {
     return this.added ? `${NEW_PACKAGE_TEXT}\n\n${this.added}` : NO_PACKAGE_TEXT;
   }
 
+  /** Whether it is for the program, which would not see that with something before it. */
+  private isCommand(text: string): boolean {
+    return this.agent === 'claude' ? text.startsWith('/') : text === COMPACT;
+  }
+
   private contentOf({ text, note = '', editor, project }: ChatMessage): string | Message[] {
-    // A command of the program, which would not be one with something before it.
-    if (this.agent === 'claude' ? text.startsWith('/') : text === COMPACT) return text;
+    if (this.isCommand(text)) return text;
     const parts = [note, editor];
     if (project !== this.knownProject) parts.push(project);
     this.knownProject = project;
@@ -491,18 +686,21 @@ export class ChatRunner {
     if (turn?.isStopping) this.transcript.addNotice('info', 'Stopped.');
     else if (problem && !isShown) this.transcript.addNotice('error', problem);
     this.stored.updated = Date.now();
+    const limit = problem && turn && !turn.isStopping ? turn.limit : null;
+    if (limit) this.host.foundUsage(this.agent, { left: 0 });
+    const pause = turn && limit ? pauseAfter(turn, limit) : null;
     // Let history and the task list see the finished turn before adding the next user item.
     // With a queue, send both changes together so the chat never appears idle in between.
-    if (this.queue.length === 0) this.update();
+    if (pause) this.hold(pause, pause.resetsAt === null && turn?.about.hasWaited === true);
+    else if (this.queue.length === 0) this.update();
     this.host.changedFiles();
     const item = this.lastMessage;
     if (item) this.host.finished(this, item, resultOf(turn, problem));
-    const next = this.queue.shift();
-    if (!next) return;
+    if (pause || this.queue.length === 0) return;
     // An interrupted program can still reply to a denied request. Resume the conversation
     // in a fresh process so that late output cannot finish the next message.
     if (turn?.isStopping) this.rest();
-    this.send(next.message);
+    void this.sendNext();
   }
 
   /** What Claude said last. Empty if that was before the last message. */
@@ -593,10 +791,18 @@ function changedWithoutEditor({ name, state }: ToolItem): boolean {
   return !READING_TOOLS.includes(name);
 }
 
-function newTurn(message: ChatMessage | null): Turn {
+/** Null if the chat does not have to wait: for the task list, and for credits that have to be bought. */
+function pauseAfter({ message, about }: Turn, limit: UsageLimit): Pause | null {
+  const { resetsAt, needsCredits } = limit;
+  if (!message || about.isTask || (needsCredits && resetsAt === null)) return null;
+  return { left: 0, resetsAt, resumesAt: null, goal: about.goal ?? message.text };
+}
+
+function newTurn(message: ChatMessage | null, about: SendOptions = {}): Turn {
   const isReady = message === null;
   return {
     message,
+    about,
     isReady,
     hasReply: false,
     isStopping: false,

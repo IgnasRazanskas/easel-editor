@@ -21,6 +21,7 @@ import {
   type TaskState,
 } from '../../../shared/claude-tasks';
 import { agentMark, agentOptions, chosenAgent } from './agent-mark';
+import { timeOf } from './claude-pause';
 import { h } from './dom';
 import { icon, type IconName } from './icons';
 import { button } from './settings-dialog';
@@ -360,10 +361,3 @@ function choiceOf(
 }
 
 /** When something goes on, with the day if that is not today. */
-function timeOf(time: number | null): string {
-  if (time === null) return 'later';
-  const date = new Date(time);
-  const isToday = date.toDateString() === new Date().toDateString();
-  const day = isToday ? '' : `${date.toLocaleDateString()} `;
-  return `at ${day}${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-}

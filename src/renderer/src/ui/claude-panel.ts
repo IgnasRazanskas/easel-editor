@@ -19,6 +19,7 @@ import {
   type ClaudeState,
   type HistoryPoint,
   type NewChatOptions,
+  type PauseAnswer,
   type PermissionAnswer,
   type ProjectHistory,
 } from '../../../shared/claude';
@@ -28,6 +29,7 @@ import { timeAgo } from '../launcher/time-ago';
 import { agentMark, agentOptions, chosenAgent } from './agent-mark';
 import { HistoryView } from './claude-history';
 import { renderItem, shortPath, type MessageContext } from './claude-messages';
+import { countdown, describePause } from './claude-pause';
 import { renderRequest } from './claude-requests';
 import { TasksView } from './claude-tasks';
 import { h } from './dom';
@@ -179,11 +181,27 @@ export class ClaudePanel {
     this.sendLabel,
   );
   private readonly stopButton = button('Stop', () => void this.stop());
+  /** In the place of Send while the chat is paused. */
+  private readonly pauseText = h('p', { class: 'claude-pause', attrs: { role: 'status' } });
+  private readonly timerTime = h('span');
+  private readonly timer = h(
+    'span',
+    { class: 'claude-timer', attrs: { role: 'timer' } },
+    icon('history'),
+    this.timerTime,
+  );
+  private readonly cancelButton = button('Cancel', () => void this.answerPause('cancel'));
+  private readonly anywayButton = button('Send Anyway', () => void this.answerPause('now'));
+  private readonly waitButton = button('Continue as Soon as Possible', () => {
+    void this.answerPause('wait');
+  });
+  private ticking: ReturnType<typeof setInterval> | undefined;
   private readonly composer = h(
     'form',
     { class: 'claude-composer' },
     h('div', { class: 'claude-context-line dim' }, icon('target'), this.contextLabel),
     this.input,
+    this.pauseText,
     h(
       'div',
       { class: 'claude-options' },
@@ -191,7 +209,16 @@ export class ClaudePanel {
       choice('sparkle', this.model),
       choice('gauge', this.effort),
       choice('shield', this.edits),
-      h('div', { class: 'claude-actions' }, this.stopButton, this.sendButton),
+      h(
+        'div',
+        { class: 'claude-actions' },
+        this.stopButton,
+        this.timer,
+        this.cancelButton,
+        this.anywayButton,
+        this.waitButton,
+        this.sendButton,
+      ),
     ),
   );
 
@@ -201,6 +228,9 @@ export class ClaudePanel {
   ) {
     this.stopButton.title = 'Stop (Esc)';
     this.stopButton.prepend(icon('stop'));
+    this.cancelButton.title = 'Do not wait. What was not sent goes back into the message box.';
+    this.waitButton.title = 'Go on by itself when the usage resets. Easel has to stay open.';
+    this.waitButton.classList.add('primary');
     this.backButton.classList.add('claude-back');
     this.backButton.append(icon('back'), this.backName);
     this.listButton.prepend(icon('chat'));
@@ -453,6 +483,23 @@ export class ClaudePanel {
     }
   }
 
+  private async answerPause(answer: PauseAnswer): Promise<void> {
+    const { chat } = this;
+    if (!chat) return;
+    const unsent = answer === 'cancel' ? chat.queue.map(({ text }) => text) : [];
+    if (!(await this.attempt((bridge) => bridge.answerPause(chat.id, answer)))) return;
+    if (unsent.length > 0) {
+      this.input.value = [...unsent, this.input.value].filter(Boolean).join('\n\n');
+      this.context.saveDraft(this.input.value);
+    }
+    if (answer === 'cancel' && chat.items.length === 0) {
+      this.chats.delete(chat.id); // nothing was ever said in it
+      if (this.chat === chat) this.show(null);
+    }
+    this.updateComposer();
+    this.focus();
+  }
+
   private async stop(): Promise<void> {
     const { chat } = this;
     if (!chat || !this.isWorking) return;
@@ -574,7 +621,12 @@ export class ClaudePanel {
     // Text arrives many times a second. A list that is made anew each time cannot be clicked.
     const isListed = JSON.stringify(this.chats.get(chat.id)) === JSON.stringify(chat);
     const wasWorking = this.isAnyWorking;
+    const wasPaused = Boolean(this.chats.get(chat.id)?.pause);
     this.chats.set(chat.id, chat);
+    if (chat.pause && !wasPaused && chat.pause.resumesAt === null && !this.context.isShown()) {
+      const name = AGENT_NAMES[chat.options.agent];
+      this.context.notify(`${describePause(chat.pause, name)} Choose in the AI Code panel.`);
+    }
     if (history) this.history.show(history);
     if (history || wasWorking !== this.isAnyWorking) this.renderHistory();
     if (models) this.showModels(models);
@@ -810,6 +862,7 @@ export class ClaudePanel {
 
   private updateComposer(): void {
     const { isWorking } = this;
+    this.renderPause();
     const label = isWorking ? 'Queue' : 'Send';
     if (this.sendLabel.textContent !== label) {
       this.sendLabel.textContent = label;
@@ -817,6 +870,29 @@ export class ClaudePanel {
     }
     this.stopButton.hidden = !isWorking;
     this.sendButton.disabled = this.isSending || this.input.value.trim() === '';
+  }
+
+  /** What the user can do in the place of Send while there is little or no usage left. */
+  private renderPause(): void {
+    const pause = this.chat?.pause ?? null;
+    const isWaiting = pause !== null && pause.resumesAt !== null;
+    const text = pause ? describePause(pause, this.name) : '';
+    // Only when it changes, so that it is not announced again.
+    if (this.pauseText.textContent !== text) this.pauseText.textContent = text;
+    this.pauseText.hidden = !pause;
+    this.sendButton.hidden = pause !== null;
+    this.cancelButton.hidden = !pause;
+    this.waitButton.hidden = !pause || isWaiting;
+    this.anywayButton.hidden = !pause || isWaiting || pause.left <= 0;
+    this.timer.hidden = !isWaiting;
+    clearInterval(this.ticking);
+    const resumesAt = pause?.resumesAt ?? null;
+    if (resumesAt === null) return;
+    const tick = (): void => {
+      this.timerTime.textContent = `Continues in ${countdown(resumesAt - Date.now())}`;
+    };
+    tick();
+    this.ticking = setInterval(tick, 1000);
   }
 
   /** A new chat says what it is for, and lists the latest ones. */
@@ -869,19 +945,20 @@ export class ClaudePanel {
     keyed.find((element) => element.dataset['key'] === focused)?.focus();
   }
 
-  private chatButton({ id, title, updated, state, options }: ChatSummary): HTMLElement {
+  private chatButton({ id, title, updated, state, options, pause }: ChatSummary): HTMLElement {
     const row = button('', () => void this.openChat(id));
     row.className = 'claude-chat';
     row.dataset['key'] = id;
     row.setAttribute('aria-current', String(id === this.chat?.id));
     const when = { idle: timeAgo(updated), running: 'working…', waiting: 'waits for you' }[state];
+    const about = pause ? 'waits for usage' : when;
     const mark = stateIcon(state);
     mark.classList.add('claude-chat-state', state);
     row.append(
       agentMark(options.agent),
       h('span', { class: 'claude-chat-title', text: title || 'Chat' }),
       ...(state === 'idle' ? [] : [mark]),
-      h('span', { class: 'dim', text: when }),
+      h('span', { class: 'dim', text: about }),
     );
     return row;
   }
@@ -972,6 +1049,6 @@ function showIn(slot: HTMLElement, mark: Element): void {
   if (slot.firstElementChild?.outerHTML !== mark.outerHTML) slot.replaceChildren(mark);
 }
 
-function summaryOf({ id, title, updated, options, state }: Chat): ChatSummary {
-  return { id, title, updated, options, state };
+function summaryOf({ id, title, updated, options, state, pause }: Chat): ChatSummary {
+  return { id, title, updated, options, state, pause };
 }

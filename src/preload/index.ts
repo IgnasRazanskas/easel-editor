@@ -153,6 +153,8 @@ const bridge: EaselBridge = {
       ipcRenderer.invoke(IpcChannel.SendChatMessage, id, message, options) as Promise<Chat>,
     deleteQueued: (id, message) =>
       ipcRenderer.invoke(IpcChannel.DeleteQueuedMessage, id, message) as Promise<void>,
+    answerPause: (id, answer) =>
+      ipcRenderer.invoke(IpcChannel.AnswerPause, id, answer) as Promise<void>,
     configure: (id, options) =>
       ipcRenderer.invoke(IpcChannel.ConfigureChat, id, options) as Promise<void>,
     stop: (id) => ipcRenderer.invoke(IpcChannel.StopChat, id) as Promise<void>,

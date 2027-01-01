@@ -13,6 +13,7 @@ import {
   type ChatUpdate,
   type ClaudeModel,
   type ClaudeState,
+  type PauseAnswer,
   type PermissionAnswer,
   type PermissionRequest,
   type HistoryPoint,
@@ -35,6 +36,7 @@ const chat = (changes: Partial<Chat> = {}): Chat => ({
   options: { ...DEFAULT_CHAT_OPTIONS },
   state: 'idle',
   items: [{ id: 'u', kind: 'user', text: 'Make a door' }],
+  pause: null,
   requests: [],
   queue: [],
   ...changes,
@@ -67,6 +69,7 @@ const bridge = {
   }),
   configure: vi.fn(() => Promise.resolve()),
   deleteQueued: vi.fn(() => Promise.resolve()),
+  answerPause: vi.fn((_id: string, _answer: PauseAnswer) => Promise.resolve()),
   stop: vi.fn(() => Promise.resolve()),
   answer: vi.fn((_id: string, _request: string, _answer: PermissionAnswer) => Promise.resolve()),
   remove: vi.fn(() => Promise.resolve()),
@@ -158,12 +161,13 @@ function say(items: ChatItem[], changes: Partial<Chat> = {}): void {
     ...(changes.queue && { queue: changes.queue }),
   });
 }
-const summaryOf = ({ id, title, updated, options, state }: ChatSummary): ChatSummary => ({
+const summaryOf = ({ id, title, updated, options, state, pause }: ChatSummary): ChatSummary => ({
   id,
   title,
   updated,
   options,
   state,
+  pause,
 });
 
 it('starts a chat and shows what Claude says as it arrives', async () => {
@@ -243,6 +247,41 @@ it('shows only the queue of the open chat, including while waiting for permissio
   expect(isVisible(find('.claude-queue'))).toBe(false);
   await click('Make a door');
   expect(isVisible(find('.claude-queue'))).toBe(true);
+});
+
+it('offers to wait for usage in the place of Send, with a timer', async () => {
+  const resetsAt = Date.now() + 3_600_000;
+  const pause = { left: 7, resetsAt, resumesAt: null };
+  const queue = [{ id: 'q', text: 'Make a door' }];
+  bridge.send.mockResolvedValueOnce(chat({ id: 'new', items: [], queue, pause }));
+  await write('Make a door');
+  expect(find('.claude-pause').textContent).toMatch(
+    /^Your Claude session has 7% left. It resets at/,
+  );
+  expect(isVisible(find('.claude-send'))).toBe(false);
+  expect(isVisible(buttonOf('Send Anyway'))).toBe(true);
+  await click('Continue as Soon as Possible');
+  expect(bridge.answerPause).toHaveBeenLastCalledWith('new', 'wait');
+
+  say([], { state: 'idle', queue, pause: { ...pause, resumesAt: resetsAt + 60_000 } });
+  expect(find('.claude-timer').textContent).toMatch(/^Continues in 1:0[01]:\d\d$/);
+  expect(() => buttonOf('Continue as Soon')).toThrow();
+  await click('Cancel');
+  expect(bridge.answerPause).toHaveBeenLastCalledWith('new', 'cancel');
+  expect(find<HTMLTextAreaElement>('.claude-composer textarea').value).toBe('Make a door');
+  expect(draft).toBe('Make a door');
+  expect(find('h2').textContent).toBe('New chat');
+  expect(isVisible(find('.claude-send'))).toBe(true);
+});
+
+it('tells about a limit once when the panel cannot be seen', async () => {
+  await write('Make a door');
+  isShown = false;
+  const pause = { left: 0, resetsAt: null, resumesAt: null };
+  say([], { state: 'idle', pause });
+  say([], { state: 'idle', pause });
+  expect(context.notify).toHaveBeenCalledOnce();
+  expect(() => buttonOf('Send Anyway')).toThrow();
 });
 
 it('shows the tokens of an answer', async () => {

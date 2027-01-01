@@ -83,7 +83,8 @@ of a tab opens the closed panel [on that bar](editor.md#arranging-the-panels). I
   when you switch chats. Answer permission requests and questions on their cards.
 - Each **Queued** row above the message box has a trash can (**Delete queued message**). Once the
   message starts, it moves into the chat and can only be stopped. **Stop** or `Esc` ends the current
-  message and lets the next one start. The queue also continues after an error.
+  message and lets the next one start. The queue also continues after an error, but not after the
+  [usage limit](#usage-limit).
 - Queued messages keep the scene, selection and project description from when you queued them.
   The chat's model, effort and permissions apply when each message starts. Only then does it enter
   the chat file and [History](#history). The queue is kept in memory until the project closes or
@@ -214,6 +215,43 @@ the trash can next to it to delete it. A new chat shows the latest five. Chats c
 restart of Easel. Several can work at the same time; each does one message at a time.
 
 Closing the window or opening another project stops the AI.
+
+### Usage limit
+
+Before a message of the user is sent, Easel asks Claude Code or Codex what is left of the plan. This
+works the same with Claude and ChatGPT, and uses nothing of the plan. The chat is paused if
+
+- less than 10% of the session (the limit for a few hours) is left,
+- the week has nothing left, or
+- the limit is reached while the AI works.
+
+```
+│ Queued  Add a window next to the door                            🗑 │
+├─────────────────────────────────────────────────────────────────────┤
+│ [What should Claude do?                                           ] │
+│ Your Claude session has 7% left. It resets at 20:20.                │
+│            [Cancel] [Send Anyway] [Continue as Soon as Possible]    │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+- While a chat is paused, these buttons are in the place of **Send**. A message that was not sent yet is
+  a **Queued** row above them. `Enter` adds more messages to the queue.
+- **Continue as Soon as Possible** waits for the reset. A timer, such as **Continues in 1:12:05**, and
+  **Cancel** are shown then. One minute after the reset, the chat goes on by itself, also if another
+  chat is open: it sends what is queued. If the limit stopped the AI in the middle of a message, it first
+  sends **Continue**, with a note that has the AI go on where it stopped.
+- **Send Anyway** uses what is left for the first queued message. It is not there if nothing is left.
+- **Cancel** ends the pause. Messages that were not sent go back into the message box. What the AI did
+  already stays.
+- If the time of the reset is not known, it is tried every 15 minutes. If there is still too little
+  after the wait, the chat waits again.
+- Easel has to stay open with the project, and the computer awake. What waits is only kept in memory: after
+  closing the project, messages that were not sent are gone.
+- **Chats** says **waits for usage** for a paused chat. If the panel cannot be seen when a chat is paused, a
+  notification tells about it.
+- Easel does not ask the program again for 5 minutes if at least 25% was left. If the program is too old to say what is
+  left, or the plan has credits that are used after the limit, messages are sent without asking.
+- The [task list](#tasks) does not ask. It works until the limit is reached, and then waits by itself.
 
 ### Tasks
 

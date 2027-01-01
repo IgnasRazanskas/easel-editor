@@ -40,6 +40,7 @@ import {
   isChatMessage,
   isHistoryLimit,
   isHistoryPoint,
+  isPauseAnswer,
   isPermissionAnswer,
   readChatOptions,
   type ProjectHistory,
@@ -1175,6 +1176,10 @@ function registerClaudeIpc(): void {
   ipcMain.handle(IpcChannel.DeleteQueuedMessage, (event, id: unknown, message: unknown) =>
     requireSender(event).claude.deleteQueued(requireId(id), requireId(message)),
   );
+  ipcMain.handle(IpcChannel.AnswerPause, (event, id: unknown, answer: unknown) => {
+    if (!isPauseAnswer(answer)) throw new TypeError('answerPause expects wait, now or cancel');
+    requireSender(event).claude.answerPause(requireId(id), answer);
+  });
   ipcMain.handle(IpcChannel.ConfigureChat, (event, id: unknown, options: unknown) =>
     requireSender(event).claude.configure(requireId(id), readChatOptions(options)),
   );
