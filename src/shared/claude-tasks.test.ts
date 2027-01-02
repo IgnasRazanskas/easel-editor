@@ -23,6 +23,7 @@ it('checks what the editor UI sends', () => {
   expect(isTaskChange({ ...configure, agent: 'eliza' })).toBe(false);
   expect(isTaskChange({ kind: 'agent', agent: 'chatgpt' })).toBe(true);
   expect(isTaskChange({ kind: 'agent', agent: 'eliza' })).toBe(false);
-  expect(isTaskChange({ kind: 'edits', edits: 'all' })).toBe(false);
+  expect(isTaskChange({ kind: 'edits', edits: 'all' })).toBe(true);
+  expect(isTaskChange({ kind: 'edits', edits: 'some' })).toBe(false);
   expect(isTaskChange({ kind: 'explode' })).toBe(false);
 });
