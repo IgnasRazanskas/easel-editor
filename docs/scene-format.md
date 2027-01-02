@@ -884,10 +884,11 @@ a selected camera draws its outline as a box when it is orthographic, and with t
 `<name>` is the name the script is registered under, such as `turret` for a class with
 `static scriptName = 'turret'` ([Scripts](scripts.md)).
 
-| Field        | Default | What it is                                 |
-| ------------ | ------- | ------------------------------------------ |
-| `enabled`    | `true`  | Whether the script runs                    |
-| `attributes` | `{}`    | Values of the script's attributes, by name |
+| Field        | Default | What it is                                                                                                                                                              |
+| ------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`    | `true`  | Whether the script runs                                                                                                                                                 |
+| `attributes` | `{}`    | Values of the script's attributes, by name                                                                                                                              |
+| `manual`     | `[]`    | Names of attributes with [`@from`](scripts.md#values-from-other-components) that are set by hand, such as `["size"]`. Easel sets the others. Left out while it is empty |
 
 An attribute that is left out has the default the script gives it. Values are stored the way
 PlayCanvas stores them:
@@ -1061,6 +1062,7 @@ Overrides are written as:
 | `camera.enabled`                | Whether a component is enabled differs                             |
 | `script:enemy.enabled`          | Whether a script is enabled differs                                |
 | `script:enemy.attributes.speed` | One attribute of a script differs                                  |
+| `script:enemy.manual`           | Which attributes are set by hand differs                           |
 | `inventory:container.slots`     | One field of a component of a package differs                      |
 | `camera`, `script:enemy`        | Only one of the two has that component (added or removed)          |
 

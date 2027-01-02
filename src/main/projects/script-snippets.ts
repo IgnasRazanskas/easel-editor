@@ -42,6 +42,11 @@ export const SCRIPT_SNIPPETS: readonly Snippet[] = [
   ),
   tag('visibleif', '{$1}', 'Shows the field only when the condition holds: {enabled && count > 1}'),
   tag('enabledif', '{$1}', 'Lets the field be edited only when the condition holds: {!locked}'),
+  tag(
+    'from',
+    '${1|collider.size,collider.middle,rigidbody.mass|}',
+    'Easel sets the value from another component of the object.',
+  ),
   {
     prefix: 'attribute',
     body: ['/**', ' * ${1:What it does.}', ' *', ' * @attribute', ' */', '${2:speed} = ${3:1};'],

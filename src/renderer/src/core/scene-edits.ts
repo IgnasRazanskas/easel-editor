@@ -20,7 +20,7 @@ import {
 } from '../../../shared/scripts';
 import { findPackageType, listPackageTypes, PackageComponent } from './components/package';
 import { getComponentDefinition, listComponentDefinitions } from './components/registry';
-import { type ScriptComponent, scriptNameFromType, scriptType } from './components/script';
+import { ScriptComponent, scriptNameFromType, scriptType } from './components/script';
 import type { Editor } from './editor';
 import { GameObject } from './game-object';
 import { isVec3 } from './math';
@@ -217,6 +217,15 @@ export function setComponent(
     notes.push(
       `${object.name}: ${type}.${field} became ${JSON.stringify(result[field])}, because ${JSON.stringify(value)} is not possible.`,
     );
+  }
+  if (next instanceof ScriptComponent && isRecord(values.attributes)) {
+    const manual = next.getProperty('manual');
+    for (const { name, from } of editor.library.findScript(next.scriptName)?.attributes ?? []) {
+      if (!from || manual.includes(name) || !Object.hasOwn(values.attributes, name)) continue;
+      notes.push(
+        `${object.name}: Easel sets ${type}.${name} itself, from ${from}. To set it by hand, give the component "manual": ["${name}"] as well.`,
+      );
+    }
   }
   noteMissingFiles(editor, object, type, wanted, notes);
   if (existing instanceof PackageComponent) existing.replaceValues(result);

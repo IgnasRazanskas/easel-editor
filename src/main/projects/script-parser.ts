@@ -1,10 +1,13 @@
 import { posix } from 'node:path';
 import ts from 'typescript';
 import {
+  ATTRIBUTE_SOURCES,
   canBeEmpty,
+  isAttributeSource,
   resolveAttributeValue,
   zeroValue,
   type AttributeOption,
+  type AttributeSource,
   type BinaryOperator,
   type Condition,
   type JsonValue,
@@ -550,6 +553,9 @@ class Linker {
     const [min, max] = parseRange(text('range'));
     const visibleIf = this.parseCondition(file, text('visibleif'));
     const enabledIf = this.parseCondition(file, text('enabledif'));
+    const source = text('from');
+    const from =
+      source === undefined ? undefined : this.readSource(file, name, info, source, depth);
     const value = initializer && this.evaluate(file, initializer);
     return finishAttribute(
       {
@@ -566,10 +572,32 @@ class Linker {
         ...numberProperty('step', stepFrom(text('step'), text('precision'))),
         ...(visibleIf ? { visibleIf } : {}),
         ...(enabledIf ? { enabledIf } : {}),
+        ...(from ? { from } : {}),
         ...(tags.text.has('required') ? { required: true } : {}),
       },
       value === undefined ? parseDefaultTag(text('default')) : value,
     );
+  }
+
+  /** What `@from` names, which has to fit the type. Anything else is reported. */
+  private readSource(
+    file: ScriptFile,
+    name: string,
+    { type, array }: TypeInfo,
+    text: string,
+    depth: number,
+  ): AttributeSource | undefined {
+    const report = (problem: string): undefined => {
+      this.problems.push(`${file.path}: @from of attribute "${name}" ${problem}`);
+    };
+    const [source = ''] = text.split(/\s/);
+    if (!isAttributeSource(source)) {
+      return report(`has to be one of ${Object.keys(ATTRIBUTE_SOURCES).join(', ')}`);
+    }
+    if (depth > 0) return report('does not work on the fields of a group');
+    const wanted = ATTRIBUTE_SOURCES[source];
+    if (type !== wanted || array) return report(`needs the type ${wanted} for ${source}`);
+    return source;
   }
 
   // --- Classic scripts ---

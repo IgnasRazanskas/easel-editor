@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { JsonValue, ScriptAttribute, ScriptAttributeType } from '../../../shared/scripts';
+import { ColliderComponent } from '../core/components/physics';
 import { ScriptComponent } from '../core/components/script';
 import { Editor } from '../core/editor';
 import { missingRequired } from '../core/required-attributes';
@@ -405,6 +406,27 @@ describe('script attributes in the Inspector', () => {
     editor.library.setContents({ scripts, assets: [] });
     expect((find('Speed') as HTMLInputElement).value).toBe('4');
     expect((find('Lives') as HTMLInputElement).value).toBe('3');
+  });
+
+  it('locks an attribute that follows the Collider, until it is set by hand', () => {
+    const script = addMover(attribute('size', 'vec3', [1, 1, 1], { from: 'collider.size' }));
+    const isLocked = (): boolean => find('Size X').closest('[inert]') !== null;
+    expect(isLocked()).toBe(false); // there is nothing to follow
+    editor.addComponent(script.gameObject!, new ColliderComponent());
+    const link = (): HTMLElement => inspector.querySelector('[aria-label="Link Size"]')!;
+    const row = link().closest<HTMLElement>('.field-row')!;
+    const isScriptLocked = (): boolean =>
+      row.querySelector('[aria-label="Size X"]')!.closest('[inert]') !== null;
+    expect(isScriptLocked()).toBe(true);
+    expect(link().title).toBe('Follows the size of the Collider. Click to set it by hand.');
+
+    link().click();
+    expect(script.getProperty('manual')).toEqual(['size']);
+    expect(isScriptLocked()).toBe(false);
+    expect(link().getAttribute('aria-pressed')).toBe('false');
+    editor.undo();
+    expect(script.getProperty('manual')).toEqual([]);
+    expect(isScriptLocked()).toBe(true);
   });
 
   it('can be disabled and is listed under Add Component', () => {

@@ -227,6 +227,7 @@ How each type is stored in a scene is in [Scenes and prefabs](scene-format.md#sc
 | `@enabledif`          | `@enabledif {!locked}`              | Lets the field be edited only when the condition holds    |
 | `@private`, `@ignore` |                                     | Leaves a field out of a group                             |
 | `@required`           |                                     | [Has to be set](#required-attributes)                     |
+| `@from`               | `@from collider.size`               | [Easel sets it](#values-from-other-components)            |
 
 Conditions use the names of the other attributes of the same script or group, literals, `!`, `&&`,
 `||`, `==`, `===`, `!=`, `!==`, `<`, `<=`, `>`, `>=` and parentheses.
@@ -328,6 +329,68 @@ building, and no other way to make a value mandatory.
 
 The tag is `@required`, not `@requires`, which code editors suggest too. That one does nothing, and
 the Console [warns](projects.md#checking-the-code) about it.
+
+## Values from other components
+
+Mark an attribute with `@from` when it has to agree with the Collider or Rigidbody of the same object.
+Easel then works the value out and keeps it right, so nobody types it:
+
+```js
+// Inside a Script class in src/scripts/item.mjs
+/**
+ * How large its Collider is, in metres.
+ *
+ * @attribute
+ * @from collider.size
+ */
+size = new Vec3(1, 1, 1);
+
+/**
+ * Where the middle of its Collider is, seen from this object, in metres.
+ *
+ * @attribute
+ * @from collider.middle
+ */
+middle = new Vec3();
+
+/**
+ * Its weight in kilograms.
+ *
+ * @attribute
+ * @from rigidbody.mass
+ */
+mass = 5;
+```
+
+| Source            | Type     | Value                                                                                                                 |
+| ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
+| `collider.size`   | `vec3`   | Width, height and depth of the box around the [Collider](physics.md#collider)                                         |
+| `collider.middle` | `vec3`   | The middle of that box, from the position of the object. It includes the collider's `offset`                          |
+| `rigidbody.mass`  | `number` | The `mass` of the [Rigidbody](physics.md#rigidbody). If that is `0`, what the shape weighs, or `1` without a Collider |
+
+- `size` and `middle` are in metres along the object's own axes: they include its scale and that of its
+  parents, but not its rotation. Do not multiply them by the scale again.
+- All shapes work. For `convex-hull` and `triangle-mesh` it is the box around the vertices of the mesh.
+- Values are rounded to 4 decimals. `@range` does not limit them.
+- They change in the same undo step as the collider, mesh, mass or scale they follow. During a drag they
+  change when it ends.
+- Only the Collider and Rigidbody of the same object count, not those of its children. Without that
+  component, the value stays as it is and can be typed.
+
+**In the Inspector** the field is locked and has a link button at its right. Click the button to set the
+value by hand, and again to follow the component. By hand, the scene file lists the attribute in
+[`manual`](scene-format.md#scripts-scriptname) of the script.
+
+**In files and games** it is a plain value in `attributes`. The game does not calculate anything: it costs
+nothing there, and it does not follow what scripts change while the game runs. Easel corrects old values
+in a scene or prefab when it is opened, which then has to be saved. It does not correct files that are not
+open, also not in a build. So when you write a scene or prefab by hand, write the right value as well: for a
+box of `"size": [1, 2, 1]` on an object with the scale `[2, 2, 2]`, that is `[2, 4, 2]`.
+
+There are no other sources, and the tag does nothing but report a problem on an attribute of another type,
+on a list and in a `json` group. `attributes.add` of classic scripts and components of packages do not have it.
+Buttons of your own in the Inspector of a script are not possible; a package can add a
+[section](editor-packages.md#inspector) with buttons.
 
 ## In the Inspector
 

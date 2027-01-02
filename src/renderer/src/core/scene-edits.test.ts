@@ -295,3 +295,22 @@ describe('components of packages', () => {
     expect(chest.getComponentByType(type)!.toJSON()).toEqual({ type, slots: 4 });
   });
 });
+
+describe('attributes that follow another component', () => {
+  it('tell that Easel sets them, unless they are manual', () => {
+    const attributes = [attribute('mass', { from: 'rigidbody.mass' })];
+    const scripts = [{ name: 'item', path: 'src/scripts/item.mjs', attributes }];
+    editor.library.setContents({ scripts, assets: [] });
+    const script = { type: 'script:item', attributes: { mass: 3 } };
+    const { result, notes } = create([{ name: 'Crate', components: [script] }]);
+    expect(notes).toEqual([
+      'Crate: Easel sets script:item.mass itself, from rigidbody.mass. To set it by hand, give the component "manual": ["mass"] as well.',
+    ]);
+    const { id } = result[0]!;
+    expect(update([{ id, components: [{ ...script, manual: ['mass'] }] }]).notes).toEqual([]);
+    expect(update([{ id, components: [script] }]).notes).toEqual([]);
+    expect(() => update([{ id, components: [{ ...script, manual: 'mass' }] }])).toThrow(
+      'script:item.manual must be a list of names of attributes',
+    );
+  });
+});

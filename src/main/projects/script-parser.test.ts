@@ -466,3 +466,55 @@ describe("PlayCanvas' own scripts", () => {
     expect(attribute('camera/fly-camera.js', 'mode')?.options).toHaveLength(2);
   });
 });
+
+describe('@from', () => {
+  it('is read from attributes of the type that the source has', () => {
+    const attributes = attributesOf({
+      'src/scripts/item.mjs': `
+        import { Script, Vec3 } from 'playcanvas';
+        export class Item extends Script {
+          /**
+           * How large it is.
+           *
+           * @attribute
+           * @from collider.size
+           */
+          size = new Vec3(1, 1, 1);
+          /** @attribute @from rigidbody.mass */
+          mass = 5;
+        }`,
+    });
+    expect(attributes.get('size')).toMatchObject({
+      from: 'collider.size',
+      description: 'How large it is.',
+    });
+    expect(attributes.get('mass')?.from).toBe('rigidbody.mass');
+  });
+
+  it('is reported where it cannot work, and the attribute stays', () => {
+    const file = indexScriptFile(
+      'a.ts',
+      `
+        interface Box {
+          /** @from collider.size */
+          size: Vec3;
+        }
+        class Item extends Script {
+          /** @attribute @from collider.width */
+          width = 1;
+          /** @attribute @from collider.size */
+          size = 1;
+          /** @attribute */
+          box: Box;
+        }`,
+    );
+    const { scripts, problems } = collectScripts([file]);
+    expect(problems).toEqual([
+      'a.ts: @from of attribute "width" has to be one of collider.size, collider.middle, rigidbody.mass',
+      'a.ts: @from of attribute "size" needs the type vec3 for collider.size',
+      'a.ts: @from of attribute "size" does not work on the fields of a group',
+    ]);
+    expect(scripts[0]!.attributes.map(({ name }) => name)).toEqual(['width', 'size', 'box']);
+    expect(scripts[0]!.attributes.some(({ from }) => from)).toBe(false);
+  });
+});

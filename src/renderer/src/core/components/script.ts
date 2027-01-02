@@ -1,4 +1,4 @@
-import { Component, type ComponentData } from '../component';
+import { Component, omitDefaults, type ComponentData } from '../component';
 
 const TYPE_PREFIX = 'script:';
 
@@ -7,6 +7,8 @@ export interface ScriptProps {
   enabled: boolean;
   /** Attribute values by name. The project's script says what type each of them has. */
   attributes: Record<string, unknown>;
+  /** The names of attributes with `@from` whose values are set by hand all the same. */
+  manual: string[];
 }
 
 /** The component type of a script, e.g. `rotate` → `script:rotate`. */
@@ -33,7 +35,11 @@ export class ScriptComponent extends Component<ScriptProps> {
     readonly scriptName: string,
     props: Partial<ScriptProps> = {},
   ) {
-    super({ enabled: props.enabled ?? true, attributes: props.attributes ?? {} });
+    super({
+      enabled: props.enabled ?? true,
+      attributes: props.attributes ?? {},
+      manual: props.manual ?? [],
+    });
     this.type = scriptType(scriptName);
   }
 
@@ -45,17 +51,31 @@ export class ScriptComponent extends Component<ScriptProps> {
     this.setProperties({ attributes: { ...this.attributes, [name]: value } });
   }
 
+  /** Keeps the value that an attribute with `@from` has, or lets it follow its source again. */
+  setManual(name: string, isManual: boolean): void {
+    const others = this.getProperty('manual').filter((other) => other !== name);
+    this.setProperties({ manual: isManual ? [...others, name].sort() : others });
+  }
+
+  override toJSON(): ComponentData {
+    return omitDefaults(this.allProperties(), { manual: [] });
+  }
+
   static fromJSON(data: ComponentData): ScriptComponent {
     const name = scriptNameFromType(data.type);
-    const { enabled = true, attributes = {} } = data;
+    const { enabled = true, attributes = {}, manual = [] } = data;
     if (!name) throw new TypeError(`"${data.type}" does not name a script`);
     if (typeof enabled !== 'boolean') throw new TypeError(`${data.type}.enabled must be a boolean`);
     if (typeof attributes !== 'object' || attributes === null || Array.isArray(attributes)) {
       throw new TypeError(`${data.type}.attributes must be an object`);
     }
+    if (!Array.isArray(manual) || !manual.every((v): v is string => typeof v === 'string')) {
+      throw new TypeError(`${data.type}.manual must be a list of names of attributes`);
+    }
     return new ScriptComponent(name, {
       enabled,
       attributes: attributes as Record<string, unknown>,
+      manual,
     });
   }
 }

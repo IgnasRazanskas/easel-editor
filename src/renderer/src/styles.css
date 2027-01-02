@@ -1772,6 +1772,23 @@ body[data-component-drag='none'] * {
 .list-item > .icon-button {
   margin-top: 2px;
 }
+/* A field that follows another component, with the button that links it. */
+.linked-field {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.linked-field > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.linked-field > [inert] {
+  opacity: 0.6;
+}
+.source-link[aria-pressed='false'] {
+  opacity: 0.4;
+}
+
 .list-add {
   height: 20px;
   margin: 2px 0 4px;

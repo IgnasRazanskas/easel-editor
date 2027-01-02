@@ -121,6 +121,9 @@ Script` with `static scriptName = 'turret'`. The component type is then `script:
 - Mark `@required` on entities, files and lists that the script cannot work without, and set them on
   every object that has it. Not on what is optional or has a fallback in the code. The tag is not
   `@requires`, which does nothing.
+- Mark an attribute that has to agree with the Collider or Rigidbody of its object with
+  `@from collider.size`, `collider.middle` or `rigidbody.mass`. Easel keeps it right, so do not set it
+  with the tools, and do not ask the user to type it (page `scripts`).
 - Set asset values yourself with `update_objects`. A user who wants to choose one can drag the file
   onto the field, click the field to search, or use the target button next to it.
 - Attribute values are per object: change them on the component, not the default in the code, unless the

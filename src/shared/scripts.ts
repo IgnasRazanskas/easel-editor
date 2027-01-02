@@ -44,6 +44,22 @@ export interface AttributeOption {
   value: string | number | boolean;
 }
 
+/**
+ * What `@from` can take the value of an attribute from, and the type that it has to have. Sizes are in
+ * metres, with the scale of the object, along its own axes.
+ */
+export const ATTRIBUTE_SOURCES = {
+  'collider.size': 'vec3',
+  'collider.middle': 'vec3',
+  'rigidbody.mass': 'number',
+} as const satisfies Record<string, ScriptAttributeType>;
+
+export type AttributeSource = keyof typeof ATTRIBUTE_SOURCES;
+
+export function isAttributeSource(text: string): text is AttributeSource {
+  return Object.hasOwn(ATTRIBUTE_SOURCES, text);
+}
+
 export interface ScriptAttribute {
   name: string;
   type: ScriptAttributeType;
@@ -72,6 +88,8 @@ export interface ScriptAttribute {
   schema?: ScriptAttribute[];
   visibleIf?: Condition;
   enabledIf?: Condition;
+  /** The editor sets it from another component of the object, unless the user turns that off. */
+  from?: AttributeSource;
 }
 
 export interface ScriptInfo {

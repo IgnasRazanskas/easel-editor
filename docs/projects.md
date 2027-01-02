@@ -670,8 +670,8 @@ files well without them. Other editors ignore it.
 **`.vscode/easel.code-snippets`** completes the [tags](scripts.md#tags) of script attributes in
 Visual Studio Code and the editors built on it (VSCodium, Cursor, Windsurf). Type `@` in a comment of
 a JavaScript or TypeScript file to choose `@attribute`, `@required`, `@title`, `@range`, `@step`,
-`@precision`, `@placeholder`, `@resource` (with a list of the asset types), `@visibleif` or
-`@enabledif`. The editor itself completes the others, such as `@type`, and also suggests
+`@precision`, `@placeholder`, `@resource` (with a list of the asset types), `@visibleif`,
+`@enabledif` or `@from` (with a list of the sources). The editor itself completes the others, such as `@type`, and also suggests
 `@requires`, which is not `@required`. Typing `attribute` outside a comment offers a whole
 attribute, with its comment.
 

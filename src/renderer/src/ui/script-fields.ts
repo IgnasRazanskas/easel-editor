@@ -5,11 +5,13 @@ import {
   resolveItem,
   vectorLength,
   zeroValue,
+  type AttributeSource,
   type JsonObject,
   type JsonValue,
   type ScriptAttribute,
 } from '../../../shared/scripts';
 import type { ComponentType } from '../../../shared/component-types';
+import { hasSource } from '../core/attribute-sources';
 import type { Component } from '../core/component';
 import type { PackageComponent } from '../core/components/package';
 import type { ScriptComponent } from '../core/components/script';
@@ -67,7 +69,58 @@ export function scriptFields(
     set: (script, name, value) => script.setAttribute(name, value),
   });
   const properties = attributes.map((a) => attributeProperty(a.name));
-  return withProperties(fields, properties);
+  const linked = fields.map((field, i) => withSource(editor, field, attributes[i]!, targets));
+  return withProperties(linked, properties);
+}
+
+const SOURCE_NAMES: Record<AttributeSource, string> = {
+  'collider.size': 'the size of the Collider',
+  'collider.middle': 'the middle of the Collider',
+  'rigidbody.mass': 'the mass of the Rigidbody',
+};
+
+/** Locks a field that follows another component, and adds the button that turns that on and off. */
+function withSource(
+  { history, isGame }: Editor,
+  field: Field,
+  { name, title, from }: ScriptAttribute,
+  scripts: readonly ScriptComponent[],
+): Field {
+  // In a running game only the scripts change it.
+  if (!from || isGame) return field;
+  const label = title ?? labelFromName(name);
+  const [caption, content] = [...field.element.children] as [HTMLElement, HTMLElement];
+  const button = h('button', {
+    class: 'icon-button source-link',
+    attrs: { type: 'button', 'aria-label': `Link ${label}` },
+  });
+  button.append(icon('link'));
+  const linked = h('div', { class: 'linked-field' });
+  content.replaceWith(linked);
+  linked.append(content, button);
+  const isManual = (script: ScriptComponent): boolean =>
+    script.getProperty('manual').includes(name);
+  button.addEventListener('click', () => {
+    const wasLinked = !scripts.some(isManual);
+    history.transact(`${wasLinked ? 'Unlink' : 'Link'} ${label}`, () => {
+      for (const script of scripts) script.setManual(name, wasLinked);
+    });
+  });
+  const refresh = (): void => {
+    field.refresh();
+    const isLinked = !scripts.some(isManual);
+    // Without the component there is nothing to follow, so the value can be typed until it is there.
+    const isSet = scripts.some(
+      (script) => !isManual(script) && script.gameObject && hasSource(script.gameObject, from),
+    );
+    for (const part of [caption, content]) part.toggleAttribute('inert', isSet);
+    button.setAttribute('aria-pressed', String(isLinked));
+    button.title = isLinked
+      ? `Follows ${SOURCE_NAMES[from]}. Click to set it by hand.`
+      : `Set by hand. Click to follow ${SOURCE_NAMES[from]}.`;
+  };
+  refresh();
+  return { ...field, refresh };
 }
 
 /** Inspector fields for the fields of a component that a package adds. */

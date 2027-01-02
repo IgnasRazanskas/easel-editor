@@ -43,6 +43,7 @@ import type { LiveLook, LivePlace } from '../../../shared/live-picture';
 import { frustumLines, gameAspect } from './camera-frustum';
 import { ComponentIcons, ICON_KINDS, iconAt, iconsIn, type ScreenIcon } from './camera-icons';
 import { CameraPreview, type PreviewedCamera } from './camera-preview';
+import { AttributeFollower } from './attribute-follower';
 import type { ColliderLines } from './collider-lines';
 import { facing, intersectGround, type OrbitState } from './camera-math';
 import { overlayUi } from '../../../main/projects/template/src/easel/world-ui.js';
@@ -234,6 +235,8 @@ export class Viewport {
   private viewOptions: Readonly<ViewOptions> = DEFAULT_VIEW_OPTIONS;
   /** Whether something changed that decides which post-processing the view shows. */
   private isEffectsOld = true;
+  /** Sets the attributes with `@from`. Null for a running game, where only the scripts do. */
+  private readonly follower: AttributeFollower | null;
   private colliderLines?: ColliderLines | null;
   private unwatchScene: () => void = () => undefined;
 
@@ -314,6 +317,7 @@ export class Viewport {
       ? [undefined, false]
       : [this.assets, true];
     this.sync = new SceneSync(this.sceneRoot, this, isHidden, ...drawn);
+    this.follower = picture ? null : new AttributeFollower(editor, this.sync, this.assets);
     const isHiddenAround = (object: GameObject): boolean => this.isHiddenAround(object);
     this.contextSync = new SceneSync(this.contextRoot, this, isHiddenAround, ...drawn);
     this.contextSync.setMaterialOverride(createGreyedOutMaterial());
@@ -714,6 +718,7 @@ export class Viewport {
     this.abort.abort();
     for (const dispose of this.disposers) dispose();
     this.unwatchScene();
+    this.follower?.dispose();
     this.packages.dispose();
     this.resizeObserver.disconnect();
     this.editorCamera.dispose();
@@ -921,6 +926,7 @@ export class Viewport {
   /** Undo can remove and re-add selected objects, which rebuilds their entities. */
   private watchScene(scene: Scene): void {
     this.unwatchScene();
+    this.follower?.watch(scene);
     this.isEffectsOld = true;
     this.applyEnvironment(this.environmentScene());
     this.unwatchScene = scene.events.on('change', (change) => {
