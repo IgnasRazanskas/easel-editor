@@ -29,7 +29,7 @@
     "playcanvas": "2.24.4",
     "resedit": "^1.7.2",
     "typescript": "~6.0.3",
-    "vite": "^8.4.3",
+    "vite": "^8.4.6",
     "vue": "^3.5.47"
   },
   "devDependencies": {
