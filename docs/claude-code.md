@@ -105,6 +105,11 @@ of a tab opens the closed panel [on that bar](editor.md#arranging-the-panels). I
   the AI thought. The tooltip has the exact numbers. They come from the program and are kept with the
   chat. With Claude, those of subagents are not in them. Answers from before Easel showed this, those
   that the program did not get to finish and commands that need no AI have no such line.
+- When a chat is done with its message and nothing is queued in it, also after an error, the taskbar button of
+  Easel lights up until its window is used again. On macOS, the icon in the Dock bounces. This happens only
+  while another window is used, and not after **Stop** or while the chat waits for the
+  [usage limit](#usage-limit) or an answer. For the [task list](#tasks), it happens once, when the list has
+  ended. There is no setting for it.
 - **Stop** (`Esc` in the panel while the chat is shown) ends what the AI is doing. What it did until then stays.
 - With Claude, a message that starts with `/`, such as `/compact`, is a command of Claude Code. Those
   that need a terminal, such as `/login`, do not work here. With ChatGPT, `/compact` is the only

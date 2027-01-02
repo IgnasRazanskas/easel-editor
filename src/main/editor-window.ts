@@ -190,6 +190,9 @@ export class EditorWindow {
       saveProject: () => this.claudeTools.saveAfterChange(),
       describeEditor: (save) => this.claudeTools.describeEditor(save),
       sendTasks: (list) => send(IpcChannel.TasksChanged, list),
+      workEnded: () => {
+        if (!win.isDestroyed() && !win.isFocused()) win.flashFrame(true);
+      },
       inTurn: (action) => session.inTurn(action),
     });
 
@@ -201,6 +204,8 @@ export class EditorWindow {
 
     // Like in Unity: edit a script elsewhere, come back, and the editor knows about it.
     win.on('focus', () => void this.reloadProject());
+    // Not every system ends this by itself.
+    win.on('focus', () => win.flashFrame(false));
 
     win.on('close', (event) => {
       if (!this.documentDirty) return;

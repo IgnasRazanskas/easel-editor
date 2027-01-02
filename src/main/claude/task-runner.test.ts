@@ -40,6 +40,7 @@ const host = {
   stop: vi.fn((_chat: string) => undefined),
   setPermission: vi.fn((_chat: string, _edits: ChatPermission) => undefined),
   tasksChanged: vi.fn((_list: TaskList) => undefined),
+  tasksEnded: vi.fn(),
 };
 
 function makePlan({ agent, tasks }: Omit<PlanRequest, 'models'>): TaskGroup[] {
@@ -117,6 +118,19 @@ it('does a group in one chat, and tells what follows', async () => {
   expect(sent[1]!.message.note).not.toContain('leave them for later');
   expect(host.plan).toHaveBeenCalledOnce();
   expect(runner.read()).toMatchObject({ state: 'idle', isStarted: false, problem: null });
+});
+
+it('tells once when all tasks are done, and not when the user stops the list', async () => {
+  await add('door', 'menu');
+  await change({ kind: 'start' });
+  await change({ kind: 'stop' });
+  await finish('', { state: 'stopped' });
+  expect(host.tasksEnded).not.toHaveBeenCalled();
+  await change({ kind: 'start' });
+  await finish();
+  expect(host.tasksEnded).not.toHaveBeenCalled();
+  await finish();
+  expect(host.tasksEnded).toHaveBeenCalledOnce();
 });
 
 it('allows everything in the chats of all tasks, until the user takes it back', async () => {

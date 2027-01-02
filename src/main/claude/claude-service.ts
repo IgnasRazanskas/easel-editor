@@ -68,6 +68,8 @@ export interface ClaudeServiceOptions {
   describeEditor(save: boolean): Promise<Pick<ChatMessage, 'editor' | 'project'>>;
   /** Tells the editor UI that the task list changed. */
   sendTasks(list: TaskList): void;
+  /** A chat is done with all of its messages, or the task list with its tasks. */
+  workEnded(): void;
   /** Runs something while nothing else reads or writes the files of the project. */
   inTurn<T>(action: () => Promise<T>): Promise<T>;
   find?: (agent: AgentId) => AgentProgram | null;
@@ -345,7 +347,10 @@ export class ClaudeService implements ChatHost, TaskHost {
       .finish(item, this.saving)
       .then((isKept) => isKept && this.showHistory(chat))
       .catch((error: unknown) => console.error('A version could not be kept', error));
-    this.tasks.chatFinished(chat.id, result, chat.lastReply);
+    const isTask = this.tasks.chatFinished(chat.id, result, chat.lastReply);
+    // The task list tells when all of it is done. With a queue, the chat is still running.
+    if (isTask || result.state === 'stopped' || chat.state !== 'idle' || chat.isPaused) return;
+    this.options.workEnded();
   }
 
   changed(chat: ChatRunner, items: ChatItem[], queue?: Chat['queue']): void {
@@ -500,6 +505,12 @@ export class ClaudeService implements ChatHost, TaskHost {
 
   tasksChanged(list: TaskList): void {
     if (!this.isDisposed) this.options.sendTasks(list);
+  }
+
+  tasksEnded(): void {
+    // A chat that still works tells when it is done.
+    const isWorking = [...this.runners().values()].some(({ state }) => state === 'running');
+    if (!this.isDisposed && !isWorking) this.options.workEnded();
   }
 
   private showHistory(chat: ChatRunner): void {

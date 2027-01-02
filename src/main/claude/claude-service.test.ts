@@ -144,6 +144,7 @@ const reloadProject = vi.fn();
 const saveProject = vi.fn(() => Promise.resolve());
 const describeEditor = vi.fn(() => Promise.resolve({ editor: 'Main', project: 'No scripts' }));
 const sendTasks = vi.fn();
+const workEnded = vi.fn();
 const inTurn = <T>(action: () => Promise<T>): Promise<T> => action();
 
 function start(): ClaudeService {
@@ -160,6 +161,7 @@ function start(): ClaudeService {
     saveProject,
     describeEditor,
     sendTasks,
+    workEnded,
     inTurn,
     find: (agent) => ({
       command: process.execPath,
@@ -375,6 +377,7 @@ it('runs queued messages in order and leaves deleted messages out of the chat an
   service.answer(id, permission.id, { allow: true });
   const done = await finished(id);
   expect(done.queue).toEqual([]);
+  expect(workEnded).toHaveBeenCalledOnce();
   expect(shown(done.items.filter(({ kind }) => kind === 'user'))).toEqual([
     'write',
     'put first',
@@ -423,6 +426,7 @@ it('stops, and can go on afterwards', async () => {
   await wait(() => expect(service.open(id).items).toHaveLength(2));
   service.stop(id);
   expect(shown((await finished(id)).items)).toEqual(['hang', 'Bash stopped', 'Stopped.']);
+  expect(workEnded).not.toHaveBeenCalled();
   expect(shown((await say('hello', id)).items).at(-1)).toBe('Hi there\u2028!');
 });
 
@@ -618,6 +622,7 @@ it('drafts a short commit subject outside chat with the chosen AI and reuses an 
 
 it('plans the task list, and does a group in one chat', async () => {
   await say('hello'); // tells which models there are
+  workEnded.mockClear();
   service.tasks.change({ kind: 'add', texts: ['args', 'hello'] });
   service.tasks.change({ kind: 'start' });
   await wait(() => expect(service.tasks.read().state).toBe('idle'));
@@ -626,6 +631,7 @@ it('plans the task list, and does a group in one chat', async () => {
   expect(tasks.map(({ state }) => state)).toEqual(['done', 'done']);
   expect(groups).toMatchObject([{ title: 'Both', model: 'big', effort: 'low' }]);
   expect(sendTasks).toHaveBeenCalled();
+  expect(workEnded).toHaveBeenCalledOnce();
 
   const chat = service.open(groups[0]!.chat!);
   expect(chat.title).toBe('Both');
@@ -690,6 +696,7 @@ it('asks before it sends a message with little usage left, and sends it after th
   use(93);
   const id = send('hello');
   await paused(id);
+  expect(workEnded).not.toHaveBeenCalled();
   const held = service.open(id);
   expect(held).toMatchObject({ title: 'hello', state: 'idle', items: [] });
   expect(held.pause).toMatchObject({ left: 7, resumesAt: null });
@@ -728,6 +735,7 @@ it('goes on with a message after the limit was reached in the middle of it', asy
   for (const options of [DEFAULT_CHAT_OPTIONS, CHATGPT]) {
     const id = send('limited', null, options);
     await paused(id);
+    expect(workEnded).not.toHaveBeenCalled();
     expect(service.open(id).pause).toEqual({
       left: 0,
       resetsAt: 4_102_444_800_000,
@@ -743,6 +751,8 @@ it('goes on with a message after the limit was reached in the middle of it', asy
       const { items } = await finished(id);
       const said = items.filter(({ kind }) => kind === 'user');
       expect(shown(said)).toEqual(['limited', 'Continue', 'hello']);
+      expect(workEnded).toHaveBeenCalledOnce();
+      workEnded.mockClear();
     } finally {
       now.mockRestore();
     }
@@ -775,6 +785,7 @@ it('says when the program is not there', async () => {
     saveProject,
     describeEditor,
     sendTasks,
+    workEnded,
     inTurn,
     find: () => null,
   });

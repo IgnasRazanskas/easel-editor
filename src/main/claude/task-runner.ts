@@ -41,6 +41,8 @@ export interface TaskHost {
   /** Changes what a chat is allowed to do without asking, also in the middle of a task. */
   setPermission(chat: string, edits: ChatPermission): void;
   tasksChanged(list: TaskList): void;
+  /** The list has nothing more to do, or cannot go on. Not when the user stopped it. */
+  tasksEnded(): void;
 }
 
 const VERSION = 1;
@@ -171,16 +173,23 @@ export class TaskRunner {
     return this.read();
   }
 
-  /** Call when a message in any chat is done, or was stopped. */
-  chatFinished(chat: string, result: TurnResult, reply: string): void {
+  /**
+   * Call when a message in any chat is done, or was stopped.
+   * @returns Whether it was a task of the list.
+   */
+  chatFinished(chat: string, result: TurnResult, reply: string): boolean {
     const { current } = this;
-    if (this.isDisposed) return;
-    // The list may wait for a chat in which the user wrote something.
-    if (current?.chat !== chat) return void this.advance();
+    if (this.isDisposed) return false;
+    if (current?.chat !== chat) {
+      // The list may wait for a chat in which the user wrote something.
+      void this.advance();
+      return false;
+    }
     this.current = null;
     this.finishTask(current.task, result, reply);
     this.changed();
     void this.advance();
+    return true;
   }
 
   /** Call when a chat that the list may wait for does not have to go on anymore. */
@@ -378,9 +387,11 @@ export class TaskRunner {
   }
 
   private halt(problem: string | null): void {
+    const wasStarted = this.isStarted;
     this.isStarted = false;
     this.problem = problem;
     this.changed();
+    if (wasStarted) this.host.tasksEnded();
   }
 
   // --- The plan ----------------------------------------------------------------------------------
