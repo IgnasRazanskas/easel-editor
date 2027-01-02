@@ -21,6 +21,8 @@ export interface Transaction {
 export interface HistoryEvents {
   /** The undo or redo stack changed. */
   changed: void;
+  /** A step with changes of the scene is about to end. What listeners change now is a part of it. */
+  ending: void;
 }
 
 export interface SelectionAccess {
@@ -298,6 +300,7 @@ export class History {
   }
 
   private commit(): void {
+    if (this.hasPendingSceneChanges) this.events.emit('ending', undefined);
     const open = this.open;
     this.open = null;
     if (!open || open.changes.length === 0) return;

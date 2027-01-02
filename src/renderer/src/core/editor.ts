@@ -382,16 +382,20 @@ export class Editor {
    * instances up to date with a prefab saved in prefab mode. The scene counts as changed then.
    */
   changeSceneUntracked(change: (scene: Scene) => void): void {
-    const scene = this.documentScene;
-    let isChanged = false;
-    const unsubscribe = scene.events.on('change', () => (isChanged = true));
-    try {
-      this.sceneHistory.untracked(() => change(scene));
-    } finally {
-      unsubscribe();
-    }
-    if (!isChanged) return;
+    if (!changeUntracked(this.documentScene, this.sceneHistory, change)) return;
     this.savedMarker = NOT_SAVED;
+    this.updateDirty();
+  }
+
+  /** @internal {@link changeSceneUntracked} for what is shown: the open prefab in prefab mode. */
+  changeShownUntracked(change: (scene: Scene) => void): void {
+    const focus = this.focusState;
+    if (!focus) {
+      this.changeSceneUntracked(change);
+      return;
+    }
+    if (!changeUntracked(this._scene, focus.history, change)) return;
+    focus.savedMarker = NOT_SAVED;
     this.updateDirty();
   }
 
@@ -1444,6 +1448,18 @@ export class Editor {
   private emitDocument(): void {
     this.events.emit('document-changed', this.document);
   }
+}
+
+/** Changes a scene without a step to undo. Returns whether anything changed. */
+function changeUntracked(scene: Scene, history: History, change: (scene: Scene) => void): boolean {
+  let isChanged = false;
+  const unsubscribe = scene.events.on('change', () => (isChanged = true));
+  try {
+    history.untracked(() => change(scene));
+  } finally {
+    unsubscribe();
+  }
+  return isChanged;
 }
 
 /** `C:\scenes\Level 1.scene.json` → `Level 1`. */
